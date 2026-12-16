@@ -1,0 +1,2 @@
+- This is a public monorepo. Anyone can read its contents.
+- Keep each project in its own top-level directory.
