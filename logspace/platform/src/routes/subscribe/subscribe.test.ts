@@ -194,7 +194,7 @@ describe('while subscribing is closed', () => {
 describe('subscribing', () => {
   beforeEach(open)
 
-  it('offers Subscribe after RSS in the navbar on every tab and individual posts', async () => {
+  it('offers Subscribe in the navbar on every tab and individual posts', async () => {
     await commands((site) =>
       site.update(
         { ...TEST_SITE_CONFIG, aboutEnabled: 'on', aboutText: 'Hello!' },
@@ -206,9 +206,8 @@ describe('subscribing', () => {
     for (let path of ['/', '/articles', '/media', '/about', '/posts/xf6ddthtoo', '/subscribe']) {
       let html = await (await app.fetch(path)).text()
       let navbar = capture(html, /<header id="navbar"[^>]*>(.*?)<\/header>/)
-      expect(navbar).toMatch(
-        /aria-label="Toggle dark mode".*href="\/rss\.xml".*href="\/subscribe">Subscribe<\/a>/,
-      )
+      expect(navbar).toMatch(/aria-label="Toggle dark mode".*href="\/subscribe">Subscribe<\/a>/)
+      expect(navbar).not.toContain('href="/rss.xml"')
       expect(html.slice(html.indexOf('<main>'))).not.toContain('href="/subscribe"')
     }
   })
@@ -220,7 +219,10 @@ describe('subscribing', () => {
     expect(html).toContain('<h1 class="page-title">Subscribe to Test Site</h1>')
     expect(html).toMatch(/<input[^>]* name="name"[^>]* autocomplete="name"/)
     expect(html).toMatch(/<input[^>]* name="email"[^>]* type="email"/)
+    expect(html).toContain('Human Verification</legend>')
     expect(html).toContain(`data-sitekey="${SITE_KEY}"`)
+    let actions = capture(html, /<div class="subscribe-actions">(.*?)<\/div>/)
+    expect(actions).toMatch(/>Subscribe<\/button><a [^>]*href="\/rss\.xml">.*RSS<\/a>/)
     expect(html).toContain('<meta name="robots" content="noindex">')
     expect(response.headers.get('Cache-Control')).toBe('no-store')
     expect(response.headers.get('Content-Security-Policy')).toContain(

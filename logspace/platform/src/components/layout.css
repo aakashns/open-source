@@ -70,8 +70,8 @@
   }
 
   .nav-actions > [data-variant='default'] {
-    /* Match the space beside the visible icon, about 0.75rem wide inside its button. */
-    margin-inline-start: calc((var(--icon-button) - 0.75rem) / 2);
+    /* Half the space beside the visible icon, about 0.75rem wide inside its button. */
+    margin-inline-start: calc((var(--icon-button) - 0.75rem) / 4);
   }
 
   @media (width < 23rem) {

@@ -63,7 +63,9 @@ test('the navbar stays clear of logout when the site title is saved', async ({ p
   let navbar = page.getByRole('banner')
   await expect(navbar.getByRole('link', { name: title })).toBeVisible()
   await page.evaluate(() => window.scrollTo(0, 0))
-  await expect(navbar.getByRole('link', { name: 'RSS feed' })).toBeInViewport({ ratio: 1 })
+  await expect(navbar.getByRole('button', { name: 'Toggle dark mode' })).toBeInViewport({
+    ratio: 1,
+  })
   await expect(navbar.getByRole('button', { name: 'Log out' })).toHaveCount(0)
   await page.getByRole('link', { name: 'Manage Site' }).click()
   await page.getByRole('main').getByRole('button', { name: 'Log out' }).click()

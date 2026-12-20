@@ -6,7 +6,7 @@ import type { PageMeta, PreloadImage } from '../data/posts/presentation.ts'
 import { getIconHref, getSiteImageHref } from '../data/site/site-images.ts'
 import { isSiteConfigured, type SavedSiteConfig, type SiteConfig } from '../data/site/site.ts'
 import { urls } from '../lib/urls.ts'
-import { ComposeLink, CONTROLS_STYLES, RssLink, ThemeToggle } from './controls.tsx'
+import { ComposeLink, CONTROLS_STYLES, ThemeToggle } from './controls.tsx'
 import layoutCss from './layout.css' with { type: 'text' }
 import legacyCss from './legacy.css' with { type: 'text' }
 import resetCss from './reset.css' with { type: 'text' }
@@ -197,7 +197,6 @@ export function Navbar({
         <div class="nav-actions">
           {admin ? <ComposeLink /> : null}
           <ThemeToggle />
-          {configured ? <RssLink /> : null}
           {configured && canSubscribe ? <Button href={urls.subscribe()}>Subscribe</Button> : null}
         </div>
       </div>

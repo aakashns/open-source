@@ -25,9 +25,9 @@ export function MarkdownIcon(): Html {
 }
 
 // A dot with two arcs spreading from it.
-export function RssIcon(): Html {
+export function RssIcon(props: IconProps): Html {
   return (
-    <svg viewBox="0 0 24 24" aria-hidden="true">
+    <svg viewBox="0 0 24 24" aria-hidden="true" {...props}>
       <path
         d="M5 4.5A14.5 14.5 0 0 1 19.5 19M5 10.5A8.5 8.5 0 0 1 13.5 19"
         {...stroke}

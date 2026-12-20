@@ -57,7 +57,7 @@ test('switching subscriptions on and off saves it, once email and Turnstile are 
   await page.goto('/')
   await expect(page.locator('.intro a')).toHaveCount(0)
   await expect(navbar.getByRole('link', { name: 'New Post' })).toBeInViewport({ ratio: 1 })
-  await expect(navbar.getByRole('link', { name: 'RSS feed' })).toHaveAttribute('href', '/rss.xml')
+  await expect(navbar.getByRole('link', { name: 'RSS feed' })).toHaveCount(0)
   await expect(subscribe).toHaveAttribute('href', '/subscribe')
   await expect(subscribe).toBeInViewport({ ratio: 1 })
 
@@ -67,7 +67,6 @@ test('switching subscriptions on and off saves it, once email and Turnstile are 
   await expect(navbar.getByRole('link', { name: 'New Post' })).toBeInViewport({ ratio: 1 })
   let theme = navbar.getByRole('button', { name: 'Toggle dark mode' })
   await expect(theme).toBeInViewport({ ratio: 1 })
-  await expect(navbar.getByRole('link', { name: 'RSS feed' })).toBeInViewport({ ratio: 1 })
   await expect(subscribe).toBeInViewport({ ratio: 1 })
   await theme.focus()
   await expect(navbar.getByText('Switch to dark theme')).toBeInViewport({ ratio: 1 })

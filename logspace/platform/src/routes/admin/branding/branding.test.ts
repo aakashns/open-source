@@ -568,7 +568,7 @@ it('publishes About only while enabled and keeps the draft', async () => {
   expect(html).not.toContain('>About</h1>')
   expect(html).toContain('Hello<br>&lt;reader&gt;')
   expect(html).toContain('href="/about" aria-current="page"')
-  expect(html).toContain('href="/rss.xml"')
+  expect(html).not.toContain('href="/rss.xml"')
   expect(html).not.toContain('href="/subscribe"')
   expect(html).not.toContain('class="feed-post"')
   expect(html).not.toContain('← Back to Home')
