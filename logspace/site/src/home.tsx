@@ -12,8 +12,23 @@ const install = `curl -fsSL ${url}install.sh | sh`;
 const screenshots = [
   {
     name: "home",
-    alt: "The home page of Mira’s site: a banner, an introduction, and a feed of posts.",
-    caption: "Your home page, with every post in one feed.",
+    alt: "Mira’s home page with a mountain banner, a short introduction, and All posts selected.",
+    caption: "The All posts tab shows everything you publish, newest first.",
+  },
+  {
+    name: "articles",
+    alt: "The Articles tab showing Mira’s essay about drawing the same tree every Thursday.",
+    caption: "Readers can find your long-form Markdown posts under Articles.",
+  },
+  {
+    name: "media",
+    alt: "The Media tab showing Mira’s illustrated post from Cannon Beach.",
+    caption: "Media shows your photos and videos with their captions.",
+  },
+  {
+    name: "about",
+    alt: "The About tab with Mira’s introduction and a Subscribe button above it.",
+    caption: "Readers can get to know you and subscribe from About.",
   },
   {
     name: "post",
@@ -168,8 +183,9 @@ export function Home() {
           <h2 id="features">Features</h2>
           <ul>
             <li>
-              <strong>Posts, photos, and videos.</strong> Share short updates
-              and upload media. They all appear in one feed.
+              <strong>Posts, articles, photos, and videos.</strong> Share short
+              updates and write longer articles in Markdown. Readers can browse
+              all posts or jump to Articles or Media.
             </li>
             <li>
               <strong>Write in your browser.</strong> Edit published posts, and

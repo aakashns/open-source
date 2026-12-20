@@ -5,7 +5,7 @@ import { expect } from "@playwright/test";
 import {
   baseURL,
   compose,
-  password,
+  imagesReady,
   root,
   startDemoSite,
 } from "./demo-site.ts";
@@ -26,7 +26,7 @@ try {
     recordVideo: { dir: temporary, size: { width: 720, height: APP } },
   });
   // Authenticate before the recording starts; only the fictional publishing flow is shown.
-  await context.request.post(`${baseURL}/admin/login`, { form: { password } });
+  await context.addCookies(site.adminCookies);
   const started = Date.now();
   const page = await context.newPage();
   const video = page.video()!;
@@ -52,29 +52,24 @@ try {
   const hold = (milliseconds: number) => page.waitForTimeout(milliseconds);
   const scrollTo = (top: number) =>
     page.evaluate((top) => window.scrollTo({ top, behavior: "smooth" }), top);
-  async function imagesReady() {
-    await page.evaluate(() =>
-      Promise.all([
-        document.fonts.ready,
-        ...Array.from(
-          document.querySelectorAll<HTMLImageElement>("main img"),
-          (image) => image.decode().catch(() => {}),
-        ),
-      ]),
-    );
-  }
   await page.goto(baseURL);
-  await imagesReady();
-  explain("Browse the feed", "Text posts, photos, and videos appear together.");
+  await imagesReady(page);
+  explain(
+    "Browse the feed",
+    "See every post or switch to Articles, Media, or About.",
+  );
   await page.screenshot({ path: join(temporary, "poster.png") });
   await hold(3000);
-  await scrollTo(560);
+  await page.getByRole("link", { name: "Media", exact: true }).click();
+  await imagesReady(page);
+  await page.mouse.move(0, 360);
+  await scrollTo(390);
   await hold(2400);
-  await scrollTo(1250);
+  await scrollTo(1150);
   await hold(2600);
-  await page.locator('a.post-link[href="/posts/mirastory1"]').click();
+  await page.locator('a.permalink[href="/posts/mirastory1"]').click();
   await expect(page.getByText("No route, no list, no podcast.")).toBeVisible();
-  await imagesReady();
+  await imagesReady(page);
   explain(
     "Open a post",
     "Every post has a page of its own, with a link to share.",
@@ -95,11 +90,11 @@ try {
   await hold(2400);
   await page.getByRole("button", { name: "Post", exact: true }).click();
   await expect(page).toHaveURL(/\/posts\//);
-  await imagesReady();
+  await imagesReady(page);
   explain("Publish and share", "The published post has a URL you can share.");
   await hold(3000);
   await page.goto(baseURL);
-  await imagesReady();
+  await imagesReady(page);
   explain(
     "See the new post",
     "New posts appear at the top of your website’s feed.",
