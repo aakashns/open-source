@@ -57,8 +57,9 @@
 
     & a {
       flex: 1;
-      display: flex;
-      justify-content: center;
+      position: relative;
+      padding-block: 0.875rem;
+      text-align: center;
       color: var(--muted-foreground);
 
       &:focus-visible {
@@ -72,14 +73,10 @@
         }
       }
     }
-    & span {
-      position: relative;
-      padding-block: 0.875rem;
-    }
     & [aria-current] {
       color: var(--foreground);
 
-      & span::after {
+      &::after {
         content: '';
         position: absolute;
         inset-inline: 0;

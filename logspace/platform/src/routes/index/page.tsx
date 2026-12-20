@@ -34,7 +34,7 @@ export function HomePage(props: { site: SiteConfig; subscribe: boolean } & HomeC
   let srcset = bannerImage && getBannerSrcset(bannerImage)
   let tab = (name: keyof typeof tabLabels) => (
     <a href={urls[name]()} aria-current={props.tab === name ? 'page' : undefined}>
-      <span>{tabLabels[name]}</span>
+      {tabLabels[name]}
     </a>
   )
   return (
