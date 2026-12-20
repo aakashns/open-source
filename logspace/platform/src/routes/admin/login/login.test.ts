@@ -80,7 +80,10 @@ describe('logging in', () => {
     let page = await app.fetch('/admin', { headers: { Cookie: cookie } })
     let html = await page.text()
     expect(page.status).toBe(200)
-    expect(html).toMatch(/<header[^]*aria-label="Log out"[^]*<\/header>/)
+    expect(html).not.toMatch(/<header[^]*Log out[^]*<\/header>/)
+    expect(html).toMatch(
+      /<main>.*<form method="post" action="\/admin\/logout">.*>Log out<\/button>/,
+    )
     expect(html).toContain('href="/admin/posts"')
     // Logged in, the login page leads to /admin.
     expect(

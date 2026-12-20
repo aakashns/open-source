@@ -68,17 +68,17 @@ describe('the home page', () => {
     expect(text).not.toMatch(/rel="preload" as="image"/)
   })
 
-  it('links to the RSS feed from every page’s head, and with a button below the introduction', async () => {
-    let html = await (await app.fetch('/')).text()
-    expect(html).toMatch(
-      /<link rel="alternate" type="application\/rss\+xml"[^>]*href="https:\/\/example\.com\/rss\.xml"/,
-    )
-    // With subscribing closed, RSS is the only button.
-    expect(html).toMatch(
-      /<div class="intro-actions"><a data-slot="button" data-variant="outline"[^>]* href="\/rss\.xml"><svg[^>]*>.*?<\/svg>RSS<\/a><\/div>/,
-    )
-    // Not in the navbar.
-    expect(html).not.toContain('aria-label="RSS feed"')
+  it('links to RSS in the head and navbar even when subscribing is off', async () => {
+    for (let path of ['/', '/posts/xf6ddthtoo']) {
+      let html = await (await app.fetch(path)).text()
+      expect(html).toMatch(
+        /<link rel="alternate" type="application\/rss\+xml"[^>]*href="https:\/\/example\.com\/rss\.xml"/,
+      )
+      let navbar = capture(html, /<header id="navbar"[^>]*>(.*?)<\/header>/)
+      expect(navbar).toContain('href="/rss.xml" aria-label="RSS feed"')
+      expect(navbar).not.toContain('href="/subscribe"')
+      expect(html.slice(html.indexOf('<main>'))).not.toContain('href="/rss.xml"')
+    }
   })
 
   it('inlines every page’s styles, with the heading font embedded, and its own', async () => {

@@ -78,6 +78,12 @@ describe('/admin/branding', () => {
     expect(html).toMatch(/<input [^>]*name="siteUrl"[^>]* value="https:\/\/example\.com"/)
   })
 
+  it('leaves no empty introduction above the tabs when both fields are blank', async () => {
+    await save(configForm({ heroHeading: '', heroSubheading: '' }))
+    let html = await (await app.fetch('/')).text()
+    expect(html).toContain('<main><nav class="feed-tabs"')
+  })
+
   it('saves the settings, which every page then uses', async () => {
     let response = await save(
       configForm({

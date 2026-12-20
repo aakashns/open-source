@@ -9,7 +9,6 @@ import { getPriorityImage } from '../../data/posts/presentation.ts'
 import { PostQueries } from '../../data/posts/queries.ts'
 import { configuredSite } from '../../data/site/queries.ts'
 import { getBannerSrcset, getSiteImageHref } from '../../data/site/site-images.ts'
-import { subscriptionsStatus } from '../../data/site/subscriptions.ts'
 import { pageContext, pageResponse, requestUrl } from '../../lib/http/pages.ts'
 import { notFound, redirect } from '../../lib/http/responses.ts'
 import { urls } from '../../lib/urls.ts'
@@ -27,7 +26,6 @@ const renderHome = Effect.fn('renderHome')(function* (content: HomeContent) {
   if (tab === 'about' && site.aboutEnabled !== 'on') return notFound()
 
   let page = yield* pageContext
-  let subscriptions = yield* subscriptionsStatus
   let { bannerImage } = site
   let bannerSrcset = bannerImage && getBannerSrcset(bannerImage)
   let first = content.tab !== 'about' ? content.items[0]?.post : undefined
@@ -54,7 +52,7 @@ const renderHome = Effect.fn('renderHome')(function* (content: HomeContent) {
           : first && getPriorityImage(first)
       }
     >
-      <HomePage site={site} subscribe={subscriptions._tag === 'Open'} {...content} />
+      <HomePage site={site} {...content} />
     </Document>,
   )
 })

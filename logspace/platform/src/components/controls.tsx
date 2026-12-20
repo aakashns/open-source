@@ -7,7 +7,7 @@ import type { Child, Html } from '#jsx/jsx-runtime'
 
 import { urls } from '../lib/urls.ts'
 import css from './controls.css' with { type: 'text' }
-import { CheckIcon, ComposeIcon, LogoutIcon, MoonIcon, ShareIcon, SunIcon } from './icons.tsx'
+import { CheckIcon, ComposeIcon, MoonIcon, RssIcon, ShareIcon, SunIcon } from './icons.tsx'
 import { stylesheet } from './stylesheet.ts'
 import { Button } from './ui/button.tsx'
 
@@ -75,16 +75,13 @@ export function ComposeLink(): Html {
   )
 }
 
-// Ends the admin session.
-export function LogoutButton(): Html {
+export function RssLink(): Html {
   return (
-    <form method="post" action={urls.admin.logout()}>
-      <Tooltip label="Log out">
-        <Button type="submit" variant="ghost" size="icon-lg" aria-label="Log out">
-          <LogoutIcon />
-        </Button>
-      </Tooltip>
-    </form>
+    <Tooltip label="RSS feed">
+      <Button href={urls.rss()} variant="ghost" size="icon-lg" aria-label="RSS feed">
+        <RssIcon />
+      </Button>
+    </Tooltip>
   )
 }
 

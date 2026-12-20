@@ -3,7 +3,6 @@ import { Effect, Struct } from 'effect'
 import { HttpRouter, HttpServerRequest, HttpServerResponse } from 'effect/http'
 
 import type { Html } from '#jsx/jsx-runtime'
-import { LogoutButton } from '../../../components/controls.tsx'
 import { Navbar } from '../../../components/document.tsx'
 import { SiteConfigCommands } from '../../../data/site/commands.ts'
 import { SiteConfigQueries } from '../../../data/site/queries.ts'
@@ -16,6 +15,7 @@ import {
   type SiteImageKind,
   type SiteText,
 } from '../../../data/site/site.ts'
+import { subscriptionsStatus } from '../../../data/site/subscriptions.ts'
 import { readForm, UPLOAD_TOO_LARGE_MESSAGE } from '../../../lib/http/forms.ts'
 import { requestUrl } from '../../../lib/http/pages.ts'
 import { redirect, textResponse } from '../../../lib/http/responses.ts'
@@ -53,7 +53,7 @@ const brandingPage = (options: {
     let { section, submitted, issues, saved, partial } = options
     if (partial && section && issues)
       return patch(<BrandingFeedback section={section} issues={issues} />)
-    let config = yield* (yield* SiteConfigQueries).saved
+    const config = yield* (yield* SiteConfigQueries).saved
     let values: SiteText = {
       siteTitle: config.siteTitle ?? '',
       // Most likely where the site is being set up. Behind the proxy (TRUST_PROXY), the
@@ -71,14 +71,19 @@ const brandingPage = (options: {
         values,
         section ? Struct.pick(submitted, BRANDING_SECTIONS[section].text) : submitted,
       )
-    let configured = isSiteConfigured(config)
+    const configured = isSiteConfigured(config)
     if (partial && section) {
       return patch(
         <>
           <BrandingForm section={section} values={values} images={config} saved={saved} />
           {section === 'site' ? <BrandingIntro unconfigured={!configured} /> : null}
-          {isSiteConfigured(config) && section === 'site' ? (
-            <Navbar site={config} admin navActions={<LogoutButton />} />
+          {configured && section === 'site' ? (
+            <Navbar
+              site={config}
+              configured
+              canSubscribe={(yield* subscriptionsStatus)._tag === 'Open'}
+              admin
+            />
           ) : null}
         </>,
       )

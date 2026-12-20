@@ -67,8 +67,9 @@ export function SubscribersPage(props: {
           <FieldContent>
             <FieldLabel for="subscriptions-enabled">Enable subscriptions</FieldLabel>
             <FieldDescription id="subscriptions-enabled-description">
-              The home page shows a Subscribe button. Subscribing makes an account, once the address
-              is confirmed with a code sent to it. Each new post is emailed to everyone subscribed.
+              The navigation bar shows a Subscribe button. Subscribing makes an account, once the
+              address is confirmed with a code sent to it. Each new post is emailed to everyone
+              subscribed.
             </FieldDescription>
           </FieldContent>
           {/* Changing it saves it. Without JavaScript, the Save button below does. */}
@@ -91,7 +92,7 @@ export function SubscribersPage(props: {
         <Alert variant={status._tag === 'Paused' ? 'destructive' : 'default'}>
           <AlertTitle>
             {status._tag === 'Paused'
-              ? 'Subscribing is paused, and the home page doesn’t show the Subscribe button.'
+              ? 'Subscribing is paused and the Subscribe button is hidden.'
               : 'Subscriptions need email set up and Cloudflare Turnstile enabled.'}
           </AlertTitle>
           <AlertDescription>

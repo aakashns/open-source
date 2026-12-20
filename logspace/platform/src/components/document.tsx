@@ -6,14 +6,14 @@ import type { PageMeta, PreloadImage } from '../data/posts/presentation.ts'
 import { getIconHref, getSiteImageHref } from '../data/site/site-images.ts'
 import { isSiteConfigured, type SavedSiteConfig, type SiteConfig } from '../data/site/site.ts'
 import { urls } from '../lib/urls.ts'
-import { ComposeLink, CONTROLS_STYLES, ThemeToggle } from './controls.tsx'
+import { ComposeLink, CONTROLS_STYLES, RssLink, ThemeToggle } from './controls.tsx'
 import layoutCss from './layout.css' with { type: 'text' }
 import legacyCss from './legacy.css' with { type: 'text' }
 import resetCss from './reset.css' with { type: 'text' }
 import { SiteLogo } from './site-logo.tsx'
 import { stylesheet } from './stylesheet.ts'
 import themeCss from './theme.css' with { type: 'text' }
-import { BUTTON_STYLES } from './ui/button.tsx'
+import { Button, BUTTON_STYLES } from './ui/button.tsx'
 
 // What every page inlines before its own styles: the reset, the theme, and the navbar's, with
 // its buttons. The page gets it from Assets, which embeds the heading font (see
@@ -30,6 +30,7 @@ const APP_NAME = 'LogSpace'
 // What every page needs to know about the request it's for (see ../lib/http/pages.ts).
 export interface PageContext {
   readonly site: SavedSiteConfig
+  readonly canSubscribe: boolean
   // The user's saved theme; undefined follows the system preference.
   readonly theme?: 'light' | 'dark' | undefined
   // Whether the browser says it's logged in as admin (not checked: it only shows the navbar's
@@ -52,13 +53,11 @@ export interface DocumentProps {
   readonly preloadImage?: PreloadImage | undefined
   // The page's own styles, inlined after every page's (see stylesheet.ts).
   readonly styles: string
-  // Extra navbar buttons, shown at the far right after the theme toggle.
-  readonly navActions?: Child | undefined
   readonly children?: Child | undefined
 }
 
 export function Document(props: DocumentProps): Html {
-  let { page, meta, preloadImage, styles, navActions, children } = props
+  let { page, meta, preloadImage, styles, children } = props
   // The admin pages are shown before the site is configured, so its required settings can be
   // missing. Then the title is the app's, URLs are relative to the page, and there's no RSS feed.
   let saved = page.site
@@ -144,7 +143,12 @@ export function Document(props: DocumentProps): Html {
           </head>
           {/* `_shared` is the link a share button copied last (see ShareButton). */}
           <body data-signals="{_shared: ''}">
-            <Navbar site={site} admin={page.admin} navActions={navActions} />
+            <Navbar
+              site={site}
+              configured={configured}
+              canSubscribe={page.canSubscribe}
+              admin={page.admin}
+            />
             <main>{children}</main>
             {/* Datastar only runs the buttons (and the admin composer), so it's fetched at a
                 low priority, after the page's photos: a module script never blocks the page. */}
@@ -160,18 +164,32 @@ export function Document(props: DocumentProps): Html {
   )
 }
 
+// Clamp rubber-band scrolling at either end so bouncing back doesn't reverse direction.
+// Leave the bar visible until its original space has scrolled off the page.
+const SCROLL_NAVBAR =
+  'const y = Math.max(0, Math.min(window.scrollY, document.documentElement.scrollHeight - window.innerHeight)); ' +
+  "if (y !== $_navY) el.classList.toggle('navbar-hidden', y > el.offsetHeight && y > $_navY); " +
+  '$_navY = y'
+
 // Branding also refreshes the navbar when a section changes its logo or title.
 export function Navbar({
   site,
+  configured,
+  canSubscribe,
   admin,
-  navActions,
 }: {
   site: SiteConfig
+  configured: boolean
+  canSubscribe: boolean
   admin?: boolean | undefined
-  navActions?: Child
 }): Html {
   return (
-    <header id="navbar" class="navbar">
+    <header
+      id="navbar"
+      class="navbar"
+      data-signals="{_navY: window.scrollY}"
+      data-on:scroll__window={SCROLL_NAVBAR}
+    >
       <div class="navbar-content">
         <a href={urls.home()} class="navbar-title">
           <SiteLogo site={site} height="1.2rem" />
@@ -179,7 +197,8 @@ export function Navbar({
         <div class="nav-actions">
           {admin ? <ComposeLink /> : null}
           <ThemeToggle />
-          {navActions}
+          {configured ? <RssLink /> : null}
+          {configured && canSubscribe ? <Button href={urls.subscribe()}>Subscribe</Button> : null}
         </div>
       </div>
     </header>

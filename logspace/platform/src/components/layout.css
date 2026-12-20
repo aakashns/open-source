@@ -4,8 +4,8 @@
  */
 @layer components {
   /*
-   * The bar spans the full width and stays pinned while scrolling; its contents line up with the
-   * centered content column. The 56px height includes the bottom border (border-box sizing).
+   * Keep the bar in the layout as it slides out of view so the content doesn't jump.
+   * The 56px height includes the bottom border (border-box sizing).
    */
   .navbar {
     position: sticky;
@@ -17,6 +17,17 @@
     backdrop-filter: blur(12px);
   }
 
+  .navbar-hidden:not(:has(:focus-visible)) {
+    transform: translateY(-100%);
+    overflow: clip;
+  }
+
+  @media (prefers-reduced-motion: no-preference) {
+    .navbar {
+      transition: transform 160ms ease-out;
+    }
+  }
+
   .navbar-content {
     max-width: var(--content-width);
     height: 100%;
@@ -26,6 +37,7 @@
     flex-direction: row;
     align-items: center;
     justify-content: space-between;
+    gap: 0.5rem;
   }
 
   /* A flex box, so its logos are blocks that the theme classes below can still hide. */
@@ -34,10 +46,27 @@
     min-width: 0;
   }
 
+  .navbar-title .site-title {
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
   .nav-actions {
     display: flex;
+    flex-shrink: 0;
     align-items: center;
-    gap: 0.25rem;
+  }
+
+  /* Each icon has about 12px of space on either side inside its 36px target.
+     Give the filled button the same breathing room on its leading edge. */
+  .nav-actions > [data-variant='default'] {
+    margin-inline-start: 0.75rem;
+  }
+
+  @media (width < 23rem) {
+    .navbar-content {
+      padding-inline: 0.5rem;
+    }
   }
 
   main {

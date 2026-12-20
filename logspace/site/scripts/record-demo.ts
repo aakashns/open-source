@@ -52,6 +52,10 @@ try {
   const hold = (milliseconds: number) => page.waitForTimeout(milliseconds);
   const scrollTo = (top: number) =>
     page.evaluate((top) => window.scrollTo({ top, behavior: "smooth" }), top);
+  const revealNavbar = async () => {
+    await page.mouse.wheel(0, -48);
+    await expect(page.getByRole("banner")).toBeInViewport({ ratio: 1 });
+  };
   await page.goto(baseURL);
   await imagesReady(page);
   explain(
@@ -77,6 +81,7 @@ try {
   await hold(2600);
   await scrollTo(620);
   await hold(2600);
+  await revealNavbar();
   await page.getByRole("link", { name: "New Post", exact: true }).click();
   await expect(page.getByLabel("Caption", { exact: true })).toBeFocused();
   explain(
@@ -107,6 +112,7 @@ try {
     "Readers can switch themes, or follow their system’s setting.",
   );
   await hold(800);
+  await revealNavbar();
   await page.getByRole("button", { name: "Toggle dark mode" }).click();
   // Off the button, so its tooltip goes.
   await page.mouse.move(0, 360);

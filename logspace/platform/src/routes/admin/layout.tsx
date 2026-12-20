@@ -1,6 +1,5 @@
 import type { Child, Html } from '#jsx/jsx-runtime'
 
-import { LogoutButton } from '../../components/controls.tsx'
 import { Document, type PageContext } from '../../components/document.tsx'
 import { stylesheet } from '../../components/stylesheet.ts'
 import { Button } from '../../components/ui/button.tsx'
@@ -9,26 +8,33 @@ import css from './layout.css' with { type: 'text' }
 
 const ADMIN_STYLES = stylesheet(css)
 
-// An admin page: kept out of search results, with the admin styles and then its own, and a logout
-// button in the navbar once logged in.
+// An admin page is kept out of search results, with the admin styles and then its own.
 export function AdminPage(props: {
   page: PageContext
   path: string
   title: string
   styles: string
-  loggedIn?: boolean | undefined
   children: Child
 }): Html {
-  let { page, path, title, styles, loggedIn = true, children } = props
+  let { page, path, title, styles, children } = props
   return (
-    <Document
-      page={page}
-      meta={{ path, title, noindex: true }}
-      styles={ADMIN_STYLES + styles}
-      navActions={loggedIn ? <LogoutButton /> : null}
-    >
+    <Document page={page} meta={{ path, title, noindex: true }} styles={ADMIN_STYLES + styles}>
       {children}
     </Document>
+  )
+}
+
+// Manage Site is the admin landing page once setup is complete. Until then it's Branding.
+export function AdminLandingHeading({ title }: { title: string }): Html {
+  return (
+    <div class="admin-heading">
+      <h1 class="page-title">{title}</h1>
+      <form method="post" action={urls.admin.logout()}>
+        <Button type="submit" variant="link" size="sm">
+          Log out
+        </Button>
+      </form>
+    </div>
   )
 }
 

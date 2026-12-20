@@ -41,12 +41,14 @@ try {
       );
       await expect(page.getByRole("link", { name: "Subscribe" })).toBeVisible();
       if (name !== "home") {
-        // Keep the subscription controls and tabs in view above the selected content.
-        await page
-          .locator(".intro-actions")
-          .evaluate((actions) =>
-            window.scrollBy(0, actions.getBoundingClientRect().top - 80),
-          );
+        // Scroll back up a little to reveal the navbar above the tabs.
+        const navbar = page.getByRole("banner");
+        await page.locator(".feed-tabs").evaluate(async (tabs) => {
+          tabs.scrollIntoView();
+          await new Promise(requestAnimationFrame);
+          window.scrollBy(0, -document.querySelector("header")!.offsetHeight);
+        });
+        await expect(navbar).toBeInViewport({ ratio: 1 });
       }
       await shoot(name);
     }

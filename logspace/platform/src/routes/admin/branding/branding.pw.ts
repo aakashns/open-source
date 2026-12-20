@@ -53,3 +53,19 @@ test('branding sections save independently and keep drafts and validation feedba
   await expect(sections.locator('[aria-current="page"]')).toHaveText('About')
   await expect(page.getByText('A bit about me')).toBeVisible()
 })
+
+test('the navbar stays clear of logout when the site title is saved', async ({ page }) => {
+  let site = page.getByRole('form', { name: 'Site' })
+  await page.setViewportSize({ width: 320, height: 640 })
+  let title = 'A much longer title than will fit on a phone'
+  await site.getByLabel('Site title', { exact: true }).fill(title)
+  await site.getByRole('button', { name: 'Save' }).click()
+  let navbar = page.getByRole('banner')
+  await expect(navbar.getByRole('link', { name: title })).toBeVisible()
+  await page.evaluate(() => window.scrollTo(0, 0))
+  await expect(navbar.getByRole('link', { name: 'RSS feed' })).toBeInViewport({ ratio: 1 })
+  await expect(navbar.getByRole('button', { name: 'Log out' })).toHaveCount(0)
+  await page.getByRole('link', { name: 'Manage Site' }).click()
+  await page.getByRole('main').getByRole('button', { name: 'Log out' }).click()
+  await expect(page).toHaveURL(/\/admin\/login$/)
+})

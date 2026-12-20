@@ -2,6 +2,7 @@ import type { Html } from '#jsx/jsx-runtime'
 
 import { LINK_CARDS_STYLES, LinkCards } from '../../../components/link-cards.tsx'
 import { urls } from '../../../lib/urls.ts'
+import { AdminLandingHeading } from '../layout.tsx'
 
 export const ADMIN_INDEX_STYLES = LINK_CARDS_STYLES
 
@@ -9,7 +10,7 @@ export const ADMIN_INDEX_STYLES = LINK_CARDS_STYLES
 export function AdminIndexPage(): Html {
   return (
     <section class="admin-page">
-      <h1 class="page-title">Manage Site</h1>
+      <AdminLandingHeading title="Manage Site" />
       <LinkCards
         links={[
           {

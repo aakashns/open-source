@@ -31,7 +31,6 @@ const loginPage = (errors?: { password?: string; turnstile?: string }) =>
       {
         styles: ADMIN_LOGIN_PAGE_STYLES,
         status: errors ? 401 : 200,
-        loggedIn: false,
         turnstile: turnstile !== undefined,
       },
     )
