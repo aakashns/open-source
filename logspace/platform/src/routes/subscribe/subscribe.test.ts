@@ -8,6 +8,8 @@ import { SqlClient } from 'effect/sql'
 import { capture, defined, makeTestApp } from '../../../test/app.ts'
 import { TEST_SITE_CONFIG } from '../../../test/seed.ts'
 import { SiteConfigCommands } from '../../data/site/commands.ts'
+import { configuredSite } from '../../data/site/queries.ts'
+import { canSubscribe } from '../../data/site/subscriptions.ts'
 
 const SITE_KEY = '0x4AAAAAAAsiteKey123'
 const RESEND = 'https://api.resend.com/emails'
@@ -155,6 +157,28 @@ describe('while subscribing is closed', () => {
     }
     expect(tokens).toEqual([])
   })
+
+  for (let [key, path] of [
+    ['email', '$.provider.apiKey'],
+    ['turnstile', '$.secretKey'],
+  ] as const) {
+    it(`hides Subscribe when the saved ${key} secret is unreadable`, async () => {
+      await open()
+      let site = await app.run(configuredSite)
+      let unreadable = 'v1.AAAAAAAAAAAAAAAA.AAAAAAAAAAAAAAAAAAAAAAA'
+      await sql(
+        (sql) =>
+          sql`update config set value = json_set(value, ${path}, ${unreadable}) where key = ${key}`,
+      )
+
+      // A page already being rendered uses its original settings. The next request sees the change.
+      expect(await app.run(canSubscribe(site))).toBe(true)
+      let post = await app.fetch('/posts/xf6ddthtoo')
+      expect(post.status).toBe(200)
+      expect(await post.text()).not.toContain('href="/subscribe"')
+      expect((await app.fetch('/subscribe')).status).toBe(404)
+    })
+  }
 
   it('is paused while Turnstile is off, though the switch is on', async () => {
     await open()

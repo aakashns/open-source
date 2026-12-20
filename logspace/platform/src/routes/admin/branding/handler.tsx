@@ -15,7 +15,7 @@ import {
   type SiteImageKind,
   type SiteText,
 } from '../../../data/site/site.ts'
-import { subscriptionsStatus } from '../../../data/site/subscriptions.ts'
+import { canSubscribe } from '../../../data/site/subscriptions.ts'
 import { readForm, UPLOAD_TOO_LARGE_MESSAGE } from '../../../lib/http/forms.ts'
 import { requestUrl } from '../../../lib/http/pages.ts'
 import { redirect, textResponse } from '../../../lib/http/responses.ts'
@@ -78,12 +78,7 @@ const brandingPage = (options: {
           <BrandingForm section={section} values={values} images={config} saved={saved} />
           {section === 'site' ? <BrandingIntro unconfigured={!configured} /> : null}
           {configured && section === 'site' ? (
-            <Navbar
-              site={config}
-              configured
-              canSubscribe={(yield* subscriptionsStatus)._tag === 'Open'}
-              admin
-            />
+            <Navbar site={config} configured canSubscribe={yield* canSubscribe(config)} admin />
           ) : null}
         </>,
       )

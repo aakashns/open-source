@@ -7,7 +7,7 @@ import { HttpClient, HttpClientRequest } from 'effect/http'
 
 import { Secrets, SecretUnreadable } from '../../lib/secrets.ts'
 import { SiteConfigQueries } from './queries.ts'
-import { TURNSTILE_SECRET_PURPOSE } from './site.ts'
+import { TURNSTILE_SECRET_PURPOSE, type TurnstileSettings } from './site.ts'
 
 const SITEVERIFY_URL = 'https://challenges.cloudflare.com/turnstile/v0/siteverify'
 // Cloudflare's limit; a longer token can't be one of its.
@@ -73,7 +73,7 @@ const decodeSiteverifyResponse = Schema.decodeUnknownEffect(SiteverifyResponse)
 export class Turnstile extends Context.Service<
   Turnstile,
   {
-    readonly status: Effect.Effect<TurnstileStatus>
+    readonly status: (saved: TurnstileSettings | undefined) => Effect.Effect<TurnstileStatus>
     // Checks a widget's token with Cloudflare, returning the site it was solved on.
     readonly verify: (token: string) => Effect.Effect<{ hostname: string }, TurnstileFailure>
     // Whether an admin login may go ahead: once Turnstile is enabled, only with a token Cloudflare
@@ -89,8 +89,7 @@ export class Turnstile extends Context.Service<
       let secrets = yield* Secrets
       let client = yield* HttpClient.HttpClient
 
-      let status = Effect.gen(function* () {
-        let saved = (yield* queries.saved).turnstile
+      let status = Effect.fn('Turnstile.status')(function* (saved: TurnstileSettings | undefined) {
         if (!saved) return { _tag: 'NotSetUp' } as const
         let { siteKey, enabled } = saved
         return yield* secrets.open(saved.secretKey, TURNSTILE_SECRET_PURPOSE).pipe(
@@ -105,7 +104,7 @@ export class Turnstile extends Context.Service<
             onFailure: () => ({ _tag: 'SecretUnreadable', siteKey, enabled }) as const,
           }),
         )
-      }).pipe(Effect.withSpan('Turnstile.status'))
+      })
 
       // Asks Cloudflare, telling each way it can fail apart.
       let siteverify = (secret: string, token: string) =>

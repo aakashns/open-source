@@ -175,7 +175,7 @@ interface Fields {
 export class Email extends Context.Service<
   Email,
   {
-    readonly status: Effect.Effect<EmailStatus>
+    readonly status: (settings: EmailSettings | undefined) => Effect.Effect<EmailStatus>
     // Sends an email from the site, as its settings say, if it hasn't sent as many as they allow
     // this hour.
     readonly send: (message: EmailMessage) => Effect.Effect<void, EmailFailure>
@@ -199,8 +199,7 @@ export class Email extends Context.Service<
           ? secrets.open(provider.secretAccessKey, EMAIL_SECRET_PURPOSES.ses)
           : secrets.open(provider.apiKey, EMAIL_SECRET_PURPOSES.resend)
 
-      let status = Effect.gen(function* () {
-        let settings = (yield* queries.saved).email
+      let status = Effect.fn('Email.status')(function* (settings: EmailSettings | undefined) {
         if (!settings) return { _tag: 'NotSetUp' } as const
         return yield* secretOf(settings.provider).pipe(
           Effect.match({
@@ -213,7 +212,7 @@ export class Email extends Context.Service<
             onFailure: () => ({ _tag: 'SecretUnreadable', settings }) as const,
           }),
         )
-      }).pipe(Effect.withSpan('Email.status'))
+      })
 
       // Sends the request, succeeding if it's accepted, or failing with why not. Asked to send
       // more slowly (HTTP 429), as when emails go out faster than SES or Resend take them a

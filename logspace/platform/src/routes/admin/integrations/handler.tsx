@@ -35,8 +35,9 @@ const integrationsPage = (
   status: number = 200,
 ) =>
   Effect.gen(function* () {
-    let turnstileStatus = yield* (yield* Turnstile).status
-    let emailStatus = yield* (yield* Email).status
+    let site = yield* (yield* SiteConfigQueries).saved
+    let turnstileStatus = yield* (yield* Turnstile).status(site.turnstile)
+    let emailStatus = yield* (yield* Email).status(site.email)
     return yield* adminPage(
       'Integrations',
       <IntegrationsPage
