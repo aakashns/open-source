@@ -126,13 +126,6 @@
     font-size: 2rem;
     line-height: 1.2;
   }
-  .intro-actions {
-    margin-top: 1rem;
-    gap: 0;
-  }
-  .intro-actions a + a {
-    margin-left: 0.75rem;
-  }
   .feed-post a:not(.post-link),
   .feed-post button,
   .feed-post video {
@@ -191,8 +184,16 @@
   .site-logo {
     object-fit: contain;
   }
+  .navbar-title .site-title {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
   .nav-actions > * {
-    margin-left: 0.75rem;
+    margin-left: 0.25rem;
+  }
+  .nav-actions [data-slot='button'] svg {
+    margin-right: 0;
   }
   img,
   video {

@@ -1,5 +1,5 @@
 import type { Html } from '#jsx/jsx-runtime'
-import { CaretLeftIcon, CaretRightIcon, RssIcon } from '../../components/icons.tsx'
+import { CaretLeftIcon, CaretRightIcon } from '../../components/icons.tsx'
 import { Caption, POST_STYLES } from '../../components/post.tsx'
 import { stylesheet } from '../../components/stylesheet.ts'
 
@@ -29,7 +29,7 @@ export type HomeContent =
       older?: string | undefined
     }
 
-export function HomePage(props: { site: SiteConfig; subscribe: boolean } & HomeContent): Html {
+export function HomePage(props: { site: SiteConfig } & HomeContent): Html {
   let { bannerImage, bannerImageAlt, heroHeading, heroSubheading, siteUrl } = props.site
   let srcset = bannerImage && getBannerSrcset(bannerImage)
   let tab = (name: keyof typeof tabLabels) => (
@@ -51,17 +51,12 @@ export function HomePage(props: { site: SiteConfig; subscribe: boolean } & HomeC
           class="banner"
         />
       ) : null}
-      <section class="intro">
-        {heroHeading ? <h1>{heroHeading}</h1> : null}
-        {heroSubheading ? <p>{heroSubheading}</p> : null}
-        <div class="intro-actions">
-          {props.subscribe ? <Button href={urls.subscribe()}>Subscribe</Button> : null}
-          <Button href={urls.rss()} variant="outline">
-            <RssIcon />
-            RSS
-          </Button>
-        </div>
-      </section>
+      {heroHeading || heroSubheading ? (
+        <section class="intro">
+          {heroHeading ? <h1>{heroHeading}</h1> : null}
+          {heroSubheading ? <p>{heroSubheading}</p> : null}
+        </section>
+      ) : null}
       <nav class="feed-tabs" aria-label="Site sections">
         {tab('home')}
         {tab('articles')}

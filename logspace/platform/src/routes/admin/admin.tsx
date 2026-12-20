@@ -18,7 +18,6 @@ export const adminPage = (
   options?: {
     styles?: string | undefined
     status?: number | undefined
-    loggedIn?: boolean | undefined
     // Whether it shows Cloudflare's Turnstile widget.
     turnstile?: boolean | undefined
   },
@@ -28,13 +27,7 @@ export const adminPage = (
     let { pathname } = yield* requestUrl
     return pageResponse(
       page,
-      <AdminPage
-        page={page}
-        path={pathname}
-        title={title}
-        styles={options?.styles ?? ''}
-        loggedIn={options?.loggedIn}
-      >
+      <AdminPage page={page} path={pathname} title={title} styles={options?.styles ?? ''}>
         {content}
       </AdminPage>,
       options,

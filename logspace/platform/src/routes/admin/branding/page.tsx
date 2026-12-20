@@ -18,7 +18,7 @@ import type {
 } from '../../../data/site/site.ts'
 import { urls } from '../../../lib/urls.ts'
 import { FIELDS_STYLES, hintId, LabelledField, TextareaField, TextField } from '../fields.tsx'
-import { BackLink } from '../layout.tsx'
+import { AdminLandingHeading, BackLink } from '../layout.tsx'
 import css from './page.css' with { type: 'text' }
 
 export const BRANDING_PAGE_STYLES = FIELDS_STYLES + CHECKBOX_STYLES + ALERT_STYLES + stylesheet(css)
@@ -69,8 +69,14 @@ export function BrandingIntro({ unconfigured }: { unconfigured?: boolean | undef
   return (
     <div id="branding-intro" class="admin-heading">
       {/* /admin leads back here until the site is configured. */}
-      {unconfigured ? null : <BackLink />}
-      <h1 class="page-title">Branding</h1>
+      {unconfigured ? (
+        <AdminLandingHeading title="Branding" />
+      ) : (
+        <>
+          <BackLink />
+          <h1 class="page-title">Branding</h1>
+        </>
+      )}
       {unconfigured ? (
         <Alert role="status">
           <AlertTitle>

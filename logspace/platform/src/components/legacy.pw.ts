@@ -22,7 +22,7 @@ for (let layers of [true, false]) {
     let root = page.locator('html')
     await expect(root).toHaveCSS('background-color', 'rgb(22, 22, 22)')
     await expect(page.locator('body')).toHaveCSS('color', 'rgb(222, 222, 222)')
-    await expect(page.locator('.intro-actions')).toBeInViewport()
+    await expect(page.getByRole('link', { name: 'RSS feed' })).toBeInViewport()
     expect(await root.evaluate((el) => el.scrollWidth <= innerWidth)).toBe(true)
     await expect(root).not.toHaveAttribute('data-nonce')
     await page.getByRole('button', { name: 'Toggle dark mode' }).click()

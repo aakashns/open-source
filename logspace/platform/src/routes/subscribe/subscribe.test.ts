@@ -1,4 +1,4 @@
-// Subscribing: the home page's button, the form with Turnstile, the code emailed (with Resend,
+// Subscribing: the navbar's button, the form with Turnstile, the code emailed (with Resend,
 // which a fake network answers for, as it does for Cloudflare), and the account it makes. Then
 // unsubscribing, by the link in the email that says they're subscribed.
 import { afterAll, beforeEach, describe, expect, it } from 'bun:test'
@@ -170,14 +170,7 @@ describe('while subscribing is closed', () => {
 describe('subscribing', () => {
   beforeEach(open)
 
-  it('starts at the home page’s Subscribe button, below the introduction, beside RSS', async () => {
-    let home = await (await app.fetch('/')).text()
-    expect(home).toMatch(
-      /<p>I check that things work.<\/p><div class="intro-actions"><a data-slot="button"[^>]* href="\/subscribe">Subscribe<\/a><a data-slot="button" data-variant="outline"[^>]* href="\/rss.xml">/,
-    )
-  })
-
-  it('offers the same subscription from every tab, including About', async () => {
+  it('offers Subscribe after RSS in the navbar on every tab and individual posts', async () => {
     await commands((site) =>
       site.update(
         { ...TEST_SITE_CONFIG, aboutEnabled: 'on', aboutText: 'Hello!' },
@@ -186,9 +179,13 @@ describe('subscribing', () => {
         'about-page',
       ),
     )
-    for (let path of ['/articles', '/media', '/about']) {
+    for (let path of ['/', '/articles', '/media', '/about', '/posts/xf6ddthtoo', '/subscribe']) {
       let html = await (await app.fetch(path)).text()
-      expect(html).toContain('href="/subscribe">Subscribe</a>')
+      let navbar = capture(html, /<header id="navbar"[^>]*>(.*?)<\/header>/)
+      expect(navbar).toMatch(
+        /aria-label="Toggle dark mode".*href="\/rss\.xml".*href="\/subscribe">Subscribe<\/a>/,
+      )
+      expect(html.slice(html.indexOf('<main>'))).not.toContain('href="/subscribe"')
     }
   })
 

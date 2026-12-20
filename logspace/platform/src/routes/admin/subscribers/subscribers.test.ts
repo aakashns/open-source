@@ -106,7 +106,7 @@ describe('/admin/subscribers', () => {
     expect(theSwitch(await page())).not.toContain(' checked')
   })
 
-  it('switches on and off, showing the home page’s Subscribe button while it’s on', async () => {
+  it('switches on and off, showing the navigation bar’s Subscribe button while it’s on', async () => {
     await setUpEmail()
     await setUpTurnstile(true)
     let html = await page()
@@ -134,9 +134,7 @@ describe('/admin/subscribers', () => {
     let html = await page()
     expect(theSwitch(html)).toContain(' checked')
     expect(theSwitch(html)).not.toContain(' disabled')
-    expect(html).toContain(
-      'Subscribing is paused, and the home page doesn’t show the Subscribe button.',
-    )
+    expect(html).toContain('Subscribing is paused and the Subscribe button is hidden.')
     expect(html).toContain('<li>Email isn’t set up.</li>')
     expect(html).toContain('<li>Cloudflare Turnstile isn’t enabled.</li>')
     expect(html).toContain('<a href="/admin/integrations">Integrations</a>')

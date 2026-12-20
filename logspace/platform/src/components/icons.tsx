@@ -89,20 +89,6 @@ export function SunIcon(props: IconProps): Html {
   )
 }
 
-// An arrow leaving a door frame.
-export function LogoutIcon(): Html {
-  return (
-    <svg viewBox="0 0 24 24" aria-hidden="true">
-      <path
-        d="M9.5 20.5H5.5A1.5 1.5 0 0 1 4 19V5A1.5 1.5 0 0 1 5.5 3.5H9.5M15.5 16.5L20 12L15.5 7.5M20 12H9"
-        {...stroke}
-        stroke-linecap="round"
-        stroke-linejoin="round"
-      />
-    </svg>
-  )
-}
-
 // From Phosphor Icons (https://phosphoricons.com, regular weight), © 2023 Phosphor Icons, MIT
 // licensed. They're drawn on a 256 × 256 grid, filled, with strokes as wide as the icons above.
 export function PhosphorIcon(props: IconProps & { d: string }): Html {

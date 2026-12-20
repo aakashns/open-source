@@ -1,4 +1,4 @@
-// The switch on /admin/subscribers saves as it's changed, with Datastar, and the home page's
+// The switch on /admin/subscribers saves as it's changed, with Datastar, and the navigation bar's
 // Subscribe button follows it. Email goes to the site's fake of SES, and Turnstile's keys are
 // saved without the browser loading its widget (the fixture allows no request elsewhere).
 import { test, expect } from '../../../../browser/fixtures.ts'
@@ -47,19 +47,26 @@ test('switching subscriptions on and off saves it, once email and Turnstile are 
   await expect(toggle).not.toBeChecked()
   await toggle.click()
   await expect(page).toHaveURL(`${app.origin}/admin/subscribers`)
-  await page.reload()
+  await page.setViewportSize({ width: 320, height: 640 })
+  await page.goto('/admin/subscribers')
   await expect(toggle).toBeChecked()
+  let navbar = page.getByRole('banner')
+  let subscribe = navbar.getByRole('link', { name: 'Subscribe' })
+  await expect(subscribe).toBeInViewport({ ratio: 1 })
+  await expect(navbar.getByRole('button', { name: 'Log out' })).toHaveCount(0)
   await page.goto('/')
-  await expect(page.getByRole('link', { name: 'Subscribe', exact: true })).toHaveAttribute(
-    'href',
-    '/subscribe',
-  )
+  await expect(page.locator('.intro a')).toHaveCount(0)
+  await expect(navbar.getByRole('link', { name: 'New Post' })).toBeInViewport({ ratio: 1 })
+  await expect(navbar.getByRole('link', { name: 'RSS feed' })).toHaveAttribute('href', '/rss.xml')
+  await expect(subscribe).toHaveAttribute('href', '/subscribe')
+  await expect(subscribe).toBeInViewport({ ratio: 1 })
 
   await page.goto('/admin/subscribers')
   await expect(page.locator('html')).not.toHaveAttribute('data-nonce')
   await toggle.click()
   await page.reload()
   await expect(toggle).not.toBeChecked()
+  await expect(subscribe).toHaveCount(0)
   await page.goto('/')
-  await expect(page.getByRole('link', { name: 'Subscribe', exact: true })).toHaveCount(0)
+  await expect(subscribe).toHaveCount(0)
 })
