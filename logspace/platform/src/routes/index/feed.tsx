@@ -17,7 +17,7 @@ export function Feed(props: { items: readonly FeedItem[]; siteUrl: string }): Ht
     <section aria-label="Posts" class="feed">
       {props.items.map(({ post, preview }, index) => (
         <>
-          <hr />
+          {index > 0 ? <hr /> : null}
           <article class="feed-post">
             {/* Covers the whole post so a click anywhere opens it. Hidden from keyboard and
                 screen readers, which use the timestamp link instead. */}

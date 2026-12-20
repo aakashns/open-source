@@ -7,6 +7,7 @@ import { hasMarkdownTitle } from './markdown.ts'
 
 export const POST_TYPES = ['text', 'markdown', 'photos', 'video'] as const
 export type PostType = (typeof POST_TYPES)[number]
+export type PostFeed = 'home' | 'articles' | 'media'
 
 // A problem with a post. `field` is the path to the value, like "photos.0.file".
 export type PostIssue = Issue

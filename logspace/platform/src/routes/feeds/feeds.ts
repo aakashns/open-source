@@ -15,13 +15,18 @@ export function escapeXml(text: string): string {
     .replaceAll("'", '&apos;')
 }
 
-// sitemap.xml lists the home page and every post, each with the date it last changed.
+// sitemap.xml lists the public tabs and every post, each with the date it last changed.
 export function createSitemap(
   posts: readonly Post[],
   { siteUrl, aboutEnabled }: SiteConfig,
 ): string {
   let pages = [
     { path: urls.home(), lastmod: posts[0]?.date },
+    { path: urls.articles(), lastmod: posts.find((post) => post.type === 'markdown')?.date },
+    {
+      path: urls.media(),
+      lastmod: posts.find((post) => post.type === 'photos' || post.type === 'video')?.date,
+    },
     ...(aboutEnabled === 'on' ? [{ path: urls.about(), lastmod: undefined }] : []),
     ...posts.map((post) => ({ path: urls.post(post.id), lastmod: post.date })),
   ]

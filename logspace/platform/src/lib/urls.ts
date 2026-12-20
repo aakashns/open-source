@@ -10,10 +10,12 @@ export function negotiatedImageUrl(url: string): string {
 
 export const urls = {
   home: () => '/',
+  articles: () => '/articles',
+  media: () => '/media',
   about: () => '/about',
-  // The pages of the feed after the home page's, which start at a post's cursor (see
+  // Older pages of each feed start at a post's cursor (see
   // ../data/posts/post.ts).
-  posts: (from: string) => `/?from=${encodeURIComponent(from)}`,
+  posts: (path: string, from: string) => `${path}?from=${encodeURIComponent(from)}`,
   sitemap: () => '/sitemap.xml',
   rss: () => '/rss.xml',
   robots: () => '/robots.txt',

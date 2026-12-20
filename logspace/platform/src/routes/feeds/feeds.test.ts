@@ -18,6 +18,9 @@ describe('feeds', () => {
     let xml = await response.text()
     expect(response.headers.get('Content-Type')).toBe('application/xml; charset=utf-8')
     expect(xml).toMatch(/<loc>https:\/\/example\.com\/<\/loc>/)
+    expect(xml).toContain('<loc>https://example.com/articles</loc>')
+    expect(xml).toContain('<loc>https://example.com/media</loc>')
+    expect(xml).not.toContain('<loc>https://example.com/about</loc>')
     for (let post of await posts()) {
       expect(xml).toMatch(new RegExp(`<loc>https://example\\.com/posts/${post.id}</loc>`))
     }

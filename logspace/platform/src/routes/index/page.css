@@ -1,5 +1,5 @@
 /*
- * The home page's banner and introduction (see page.tsx).
+ * The home page’s banner, introduction and tabs (see page.tsx).
  */
 @layer components {
   /*
@@ -28,7 +28,7 @@
   }
 
   .intro {
-    padding-block: 2.5rem;
+    padding-block: 2.5rem 1.25rem;
 
     & h1 {
       font-size: 2rem;
@@ -48,6 +48,57 @@
     & p {
       line-height: 1.7;
     }
+  }
+
+  .feed-tabs {
+    display: flex;
+    margin-inline: -1rem;
+    border-bottom: 1px solid var(--border);
+
+    & a {
+      flex: 1;
+      display: flex;
+      justify-content: center;
+      color: var(--muted-foreground);
+
+      &:focus-visible {
+        outline: 2px solid var(--link);
+        outline-offset: -2px;
+      }
+      @media (hover: hover) {
+        &:hover {
+          color: var(--foreground);
+          background-color: var(--muted);
+        }
+      }
+    }
+    & span {
+      position: relative;
+      padding-block: 0.875rem;
+    }
+    & [aria-current] {
+      color: var(--foreground);
+
+      & span::after {
+        content: '';
+        position: absolute;
+        inset-inline: 0;
+        bottom: -1px;
+        height: 0.25rem;
+        border-radius: 9999px;
+        background-color: var(--link);
+      }
+    }
+  }
+
+  .about,
+  .empty-feed {
+    padding-block: 1.5rem;
+  }
+
+  .empty-feed {
+    text-align: center;
+    color: var(--muted-foreground);
   }
 
   /*
