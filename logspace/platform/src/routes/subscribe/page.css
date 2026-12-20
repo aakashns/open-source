@@ -27,6 +27,7 @@
     /* A row of buttons, like Unsubscribe and Cancel. */
     & .subscribe-actions {
       display: flex;
+      flex-wrap: wrap;
       gap: 0.75rem;
     }
   }

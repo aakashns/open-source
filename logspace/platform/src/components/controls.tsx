@@ -7,7 +7,7 @@ import type { Child, Html } from '#jsx/jsx-runtime'
 
 import { urls } from '../lib/urls.ts'
 import css from './controls.css' with { type: 'text' }
-import { CheckIcon, ComposeIcon, MoonIcon, RssIcon, ShareIcon, SunIcon } from './icons.tsx'
+import { CheckIcon, ComposeIcon, MoonIcon, ShareIcon, SunIcon } from './icons.tsx'
 import { stylesheet } from './stylesheet.ts'
 import { Button } from './ui/button.tsx'
 
@@ -70,16 +70,6 @@ export function ComposeLink(): Html {
     <Tooltip label="New Post">
       <Button href={urls.admin.newPost()} variant="ghost" size="icon-lg" aria-label="New Post">
         <ComposeIcon />
-      </Button>
-    </Tooltip>
-  )
-}
-
-export function RssLink(): Html {
-  return (
-    <Tooltip label="RSS feed">
-      <Button href={urls.rss()} variant="ghost" size="icon-lg" aria-label="RSS feed">
-        <RssIcon />
       </Button>
     </Tooltip>
   )

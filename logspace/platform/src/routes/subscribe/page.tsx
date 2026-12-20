@@ -1,5 +1,6 @@
 import type { Html } from '#jsx/jsx-runtime'
 
+import { RssIcon } from '../../components/icons.tsx'
 import { stylesheet } from '../../components/stylesheet.ts'
 import { TURNSTILE_STYLES, TurnstileWidget } from '../../components/turnstile.tsx'
 import { Button } from '../../components/ui/button.tsx'
@@ -9,6 +10,8 @@ import {
   FieldError,
   FieldGroup,
   FieldLabel,
+  FieldLegend,
+  FieldSet,
 } from '../../components/ui/field.tsx'
 import { INPUT_OTP_STYLES, InputOTP } from '../../components/ui/input-otp.tsx'
 import { Input, INPUT_STYLES } from '../../components/ui/input.tsx'
@@ -60,11 +63,20 @@ export function SubscribePage(props: {
           {input('name', 'Name', { autocomplete: 'name', maxlength: 100, autofocus: true })}
           {input('email', 'Email', { type: 'email', autocomplete: 'email' })}
           {/* The form doesn't wait for it: without its answer, the server refuses the form. */}
-          <Field invalid={error !== undefined}>
-            <TurnstileWidget siteKey={siteKey} />
-            {error ? <FieldError>{error}</FieldError> : null}
-          </Field>
-          <Button type="submit">Subscribe</Button>
+          <FieldSet>
+            <FieldLegend variant="label">Human Verification</FieldLegend>
+            <Field invalid={error !== undefined}>
+              <TurnstileWidget siteKey={siteKey} />
+              {error ? <FieldError>{error}</FieldError> : null}
+            </Field>
+          </FieldSet>
+          <div class="subscribe-actions">
+            <Button type="submit">Subscribe</Button>
+            <Button href={urls.rss()} variant="outline">
+              <RssIcon data-icon="inline-start" />
+              RSS
+            </Button>
+          </div>
         </FieldGroup>
       </form>
     </section>

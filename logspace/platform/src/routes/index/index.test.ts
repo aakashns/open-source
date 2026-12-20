@@ -68,14 +68,14 @@ describe('the home page', () => {
     expect(text).not.toMatch(/rel="preload" as="image"/)
   })
 
-  it('links to RSS in the head and navbar even when subscribing is off', async () => {
+  it('links to RSS in the head, not the navbar, even when subscribing is off', async () => {
     for (let path of ['/', '/posts/xf6ddthtoo']) {
       let html = await (await app.fetch(path)).text()
       expect(html).toMatch(
         /<link rel="alternate" type="application\/rss\+xml"[^>]*href="https:\/\/example\.com\/rss\.xml"/,
       )
       let navbar = capture(html, /<header id="navbar"[^>]*>(.*?)<\/header>/)
-      expect(navbar).toContain('href="/rss.xml" aria-label="RSS feed"')
+      expect(navbar).not.toContain('href="/rss.xml"')
       expect(navbar).not.toContain('href="/subscribe"')
       expect(html.slice(html.indexOf('<main>'))).not.toContain('href="/rss.xml"')
     }
