@@ -10,20 +10,7 @@ import { PostQueries } from '../../data/posts/queries.ts'
 import { configuredSite } from '../../data/site/queries.ts'
 import { pageContext, pageResponse, param, requestUrl } from '../../lib/http/pages.ts'
 import { fileResponse, IMMUTABLE, notFound, needsWebpFallback } from '../../lib/http/responses.ts'
-import { urls } from '../../lib/urls.ts'
-import { AboutPage, POST_PAGE_STYLES, PostNotFound, PostPage } from './page.tsx'
-
-const showAbout = Effect.gen(function* () {
-  let site = yield* configuredSite
-  if (site.aboutEnabled !== 'on') return notFound()
-  let page = yield* pageContext
-  return pageResponse(
-    page,
-    <Document page={page} meta={{ path: urls.about(), title: 'About' }} styles={POST_PAGE_STYLES}>
-      <AboutPage text={site.aboutText} />
-    </Document>,
-  )
-})
+import { POST_PAGE_STYLES, PostNotFound, PostPage } from './page.tsx'
 
 const showPost = Effect.gen(function* () {
   let page = yield* pageContext
@@ -86,7 +73,6 @@ const postFile = Effect.gen(function* () {
 })
 
 export const PostRoutes = HttpRouter.addAll([
-  HttpRouter.route('GET', '/about', showAbout),
   HttpRouter.route('GET', '/posts/:id', showPost),
   HttpRouter.route('GET', '/posts/:id/:file', postFile),
 ])

@@ -1,11 +1,10 @@
-// The home page: the site's introduction, and the newest posts, with links to pages of older
-// ones, which are the home page from a post: /?from=<its cursor> (see PostQueries.page).
+// The site's introduction and tabs, with a page of posts or the About text below.
 import { Effect } from 'effect'
 import { HttpRouter } from 'effect/http'
 
 import { Document } from '../../components/document.tsx'
 import { LinkPreviews } from '../../data/link-previews/link-previews.ts'
-import { formatCursor, parseCursor } from '../../data/posts/post.ts'
+import { formatCursor, parseCursor, type PostFeed } from '../../data/posts/post.ts'
 import { getPriorityImage } from '../../data/posts/presentation.ts'
 import { PostQueries } from '../../data/posts/queries.ts'
 import { configuredSite } from '../../data/site/queries.ts'
@@ -14,42 +13,37 @@ import { subscriptionsStatus } from '../../data/site/subscriptions.ts'
 import { pageContext, pageResponse, requestUrl } from '../../lib/http/pages.ts'
 import { notFound, redirect } from '../../lib/http/responses.ts'
 import { urls } from '../../lib/urls.ts'
-import { BANNER_IMAGE_SIZES, HOME_PAGE_STYLES, HomePage } from './page.tsx'
+import {
+  BANNER_IMAGE_SIZES,
+  HOME_PAGE_STYLES,
+  type HomeContent,
+  HomePage,
+  tabLabels,
+} from './page.tsx'
 
-const home = Effect.gen(function* () {
-  let { searchParams } = yield* requestUrl
-  let from = searchParams.get('from')
-  let cursor = from === null ? undefined : parseCursor(from)
-  if (from !== null && !cursor) return notFound()
-  let feed = yield* (yield* PostQueries).page(cursor)
-  // No posts from the cursor down, after they were deleted, or they're the newest.
-  if (!feed) return redirect(urls.home())
+const renderHome = Effect.fn('renderHome')(function* (content: HomeContent) {
+  let site = yield* configuredSite
+  let { tab } = content
+  if (tab === 'about' && site.aboutEnabled !== 'on') return notFound()
 
   let page = yield* pageContext
-  let site = yield* configuredSite
-  let previews = yield* LinkPreviews
   let subscriptions = yield* subscriptionsStatus
-  let { posts } = feed
   let { bannerImage } = site
   let bannerSrcset = bannerImage && getBannerSrcset(bannerImage)
-  let items = yield* Effect.forEach(posts, (post) =>
-    Effect.map(previews.forPost(post), (preview) => ({ post, preview })),
-  )
-  let newer =
-    feed.newer === 'newest' ? urls.home() : feed.newer && urls.posts(formatCursor(feed.newer))
-  let older = feed.older && urls.posts(formatCursor(feed.older))
+  let first = content.tab !== 'about' ? content.items[0]?.post : undefined
+  let path = urls[tab]()
+  let title = tab === 'home' ? undefined : tabLabels[tab]
+  // A paginated URL follows its first post, even after the cursor's post was deleted.
+  if (content.tab !== 'about' && content.newer && first) {
+    path = urls.posts(path, formatCursor(first))
+    title = title ? `Older posts · ${title}` : 'Older posts'
+  }
   return pageResponse(
     page,
     <Document
       page={page}
-      // A page is at its first post's URL, which is the cursor's unless that post was deleted.
-      meta={
-        cursor && posts[0]
-          ? { path: urls.posts(formatCursor(posts[0])), title: 'Older posts' }
-          : { path: urls.home() }
-      }
+      meta={{ path, title }}
       styles={HOME_PAGE_STYLES}
-      // The banner, when there's one, is at the top, above the first post.
       preloadImage={
         bannerImage
           ? {
@@ -57,18 +51,39 @@ const home = Effect.gen(function* () {
               srcset: bannerSrcset || undefined,
               sizes: bannerSrcset ? BANNER_IMAGE_SIZES : undefined,
             }
-          : posts[0] && getPriorityImage(posts[0])
+          : first && getPriorityImage(first)
       }
     >
-      <HomePage
-        site={site}
-        items={items}
-        subscribe={subscriptions._tag === 'Open'}
-        newer={newer}
-        older={older}
-      />
+      <HomePage site={site} subscribe={subscriptions._tag === 'Open'} {...content} />
     </Document>,
   )
 })
 
-export const IndexRoutes = HttpRouter.addAll([HttpRouter.route('GET', '/', home)])
+const showFeed = Effect.fn('showFeed')(function* (tab: PostFeed) {
+  let { searchParams } = yield* requestUrl
+  let from = searchParams.get('from')
+  let cursor = from === null ? undefined : parseCursor(from)
+  if (from !== null && !cursor) return notFound()
+  let feed = yield* (yield* PostQueries).page(tab, cursor)
+  let path = urls[tab]()
+  if (!feed) return redirect(path)
+
+  let previews = yield* LinkPreviews
+  let items = yield* Effect.forEach(feed.posts, (post) =>
+    Effect.map(previews.forPost(post), (preview) => ({ post, preview })),
+  )
+  return yield* renderHome({
+    tab,
+    items,
+    newer:
+      feed.newer === 'newest' ? path : feed.newer && urls.posts(path, formatCursor(feed.newer)),
+    older: feed.older && urls.posts(path, formatCursor(feed.older)),
+  })
+})
+
+export const IndexRoutes = HttpRouter.addAll([
+  HttpRouter.route('GET', '/', showFeed('home')),
+  HttpRouter.route('GET', '/articles', showFeed('articles')),
+  HttpRouter.route('GET', '/media', showFeed('media')),
+  HttpRouter.route('GET', '/about', renderHome({ tab: 'about' })),
+])

@@ -6,6 +6,7 @@ import { Clock, Effect } from 'effect'
 import { SqlClient } from 'effect/sql'
 
 import { capture, defined, makeTestApp } from '../../../test/app.ts'
+import { TEST_SITE_CONFIG } from '../../../test/seed.ts'
 import { SiteConfigCommands } from '../../data/site/commands.ts'
 
 const SITE_KEY = '0x4AAAAAAAsiteKey123'
@@ -174,6 +175,21 @@ describe('subscribing', () => {
     expect(home).toMatch(
       /<p>I check that things work.<\/p><div class="intro-actions"><a data-slot="button"[^>]* href="\/subscribe">Subscribe<\/a><a data-slot="button" data-variant="outline"[^>]* href="\/rss.xml">/,
     )
+  })
+
+  it('offers the same subscription from every tab, including About', async () => {
+    await commands((site) =>
+      site.update(
+        { ...TEST_SITE_CONFIG, aboutEnabled: 'on', aboutText: 'Hello!' },
+        {},
+        [],
+        'about-page',
+      ),
+    )
+    for (let path of ['/articles', '/media', '/about']) {
+      let html = await (await app.fetch(path)).text()
+      expect(html).toContain('href="/subscribe">Subscribe</a>')
+    }
   })
 
   it('asks for a name and an address, with Turnstile’s widget, kept out of caches and search', async () => {

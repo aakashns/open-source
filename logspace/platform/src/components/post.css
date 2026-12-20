@@ -421,9 +421,8 @@
 
   /*
    * The feed: a timeline modeled on an X profile. The separator lines run the full width of the
-   * content column, past its 1rem padding. One above the first post sets the feed off from the
-   * intro; there's none below the last. They're <hr>s rather than borders so Reader views, which
-   * drop the page's styles, keep them.
+   * content column, past its 1rem padding. The <hr>s between posts stay visible
+   * in Reader views that drop the page's styles.
    */
   .feed {
     margin-inline: -1rem;

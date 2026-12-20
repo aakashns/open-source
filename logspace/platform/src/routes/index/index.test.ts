@@ -185,6 +185,63 @@ describe('the feed’s pages', () => {
   // The 51st post, which starts the second page, shares its second with the 50th.
   let second = '/?from=20191231235945-p000000046'
 
+  it('keeps plain text out of Articles and shows both photos and videos in Media', async () => {
+    let articles = await (await app.fetch('/articles')).text()
+    expect(articles).toContain('No articles yet.')
+    expect(ids(articles)).toEqual([])
+    expect(articles).toContain('href="/articles" aria-current="page"')
+    expect(canonical(articles)).toBe('https://example.com/articles')
+
+    let media = await (await app.fetch('/media')).text()
+    expect(ids(media)).toEqual(['drdp3ei6fd', 't83tytis1i', 'steq6e0rsh'])
+    expect(media).toContain('href="/media" aria-current="page"')
+    expect(canonical(media)).toBe('https://example.com/media')
+    expect(media).toContain('<video ')
+    expect(media).toContain('hike-1.jpg')
+
+    let stale = await app.fetch('/media?from=19991231000000-0000000000')
+    expect(stale.headers.get('Location')).toBe('/media')
+    expect((await app.fetch('/articles?from=bad')).status).toBe(404)
+  })
+
+  it('counts just Markdown posts in both directions when paging through Articles', async () => {
+    let rows = Array.from({ length: 51 }, (_, i) =>
+      toPostRow({
+        id: `a${String(i).padStart(9, '0')}`,
+        type: 'markdown',
+        date: '2026-10-15T10:00:00Z',
+        markdown: `# Article ${i}\n\nSome **writing**.`,
+      }),
+    )
+    await app.run(
+      Effect.flatMap(
+        SqlClient.SqlClient,
+        (sql) => sql`insert into posts ${sql.insert(rows.map((row) => ({ ...row })))}`,
+      ).pipe(Effect.orDie),
+    )
+    let first = await (await app.fetch('/articles')).text()
+    expect(ids(first)).toEqual(
+      rows
+        .map((row) => row.id)
+        .reverse()
+        .slice(0, 50),
+    )
+    expect(first).toContain('<h2>Article 50</h2>')
+    let older = defined(link(first, 'next'), 'older articles')
+    expect(older).toBe('/articles?from=20261015100000-a000000000')
+    let last = await (await app.fetch(older)).text()
+    expect(ids(last)).toEqual(['a000000000'])
+    expect(canonical(last)).toBe(`https://example.com${older}`)
+    expect(link(last, 'prev')).toBe('/articles')
+    expect(link(last, 'next')).toBeUndefined()
+    expect(ids(await (await app.fetch('/media')).text())).toHaveLength(3)
+    expect(ids(await (await app.fetch('/')).text()).slice(0, 3)).toEqual([
+      'drdp3ei6fd',
+      'xf6ddthtoo',
+      'a000000050',
+    ])
+  })
+
   it('shows 50 posts a page, each at the URL of its first post', async () => {
     await addPosts()
     let all = (await posts()).map((post) => post.id)

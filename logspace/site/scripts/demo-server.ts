@@ -9,6 +9,7 @@ import {
 import { AppLive } from "../../platform/src/server.ts";
 import { PostCommands } from "../../platform/src/data/posts/commands.ts";
 import { SiteConfigCommands } from "../../platform/src/data/site/commands.ts";
+import { newPostEmail } from "../../platform/src/routes/admin/compose/email.tsx";
 import { AppConfig } from "../../platform/src/lib/config.ts";
 
 const art = process.env.LOGSPACE_DEMO_ART;
@@ -35,6 +36,23 @@ const posts = [
     city: "Portland",
     caption:
       "A small rule for this week: make something before scrolling through anything.\n\nToday that was a very wonky drawing of my coffee cup. It counts.",
+  },
+  {
+    id: "miraessay1",
+    type: "markdown",
+    date: "2026-10-16T17:10:00Z",
+    city: "Portland",
+    markdown: `# The same tree, every Thursday
+
+For the past year I’ve been drawing the maple by the river. I sit on the same bench each Thursday morning, open my sketchbook, and give myself ten minutes.
+
+At first I thought I’d end up with a book about the seasons. By April I had a book about **how I look at things**.
+
+## Start with the gaps
+
+One wet morning I forgot my pencil. All I had was a fat blue marker, so I filled in the shapes of the sky between the branches. When I stepped back, there was the tree.
+
+I still bring the marker. On Thursdays when I don’t know where to start, I draw a little patch of sky.`,
   },
   {
     id: "mirastory1",
@@ -91,7 +109,7 @@ await Effect.runPromise(
           "Field notes, small adventures, and things worth keeping.",
         heroHeading: "Hi, I’m Mira.",
         heroSubheading:
-          "I draw, take the long way home, and collect little moments. This is where I keep them.",
+          "I draw, take the long way home, and collect little moments.",
         aboutEnabled: "on",
         aboutText:
           "I’m Mira, an illustrator in Portland. I keep a sketchbook in my bag and a spare pencil in the pocket of every coat.\n\nThis is where I share drawings from my walks, notes from the coast, and the occasional wonky coffee cup.",
@@ -108,7 +126,7 @@ await Effect.runPromise(
         name,
         file: image(name.replace(/\.png$/, "")),
       }));
-      yield* commands.save({ post, uploads, issues: [] });
+      yield* commands.save({ post, uploads, issues: [] }, newPostEmail);
     }
   }).pipe(Effect.provide(AppLive.pipe(Layer.provide(AppConfig.layer)))),
 );

@@ -160,7 +160,7 @@ export function Document(props: DocumentProps): Html {
   )
 }
 
-// Branding also refreshes the navbar when a section changes its logo, title or About link.
+// Branding also refreshes the navbar when a section changes its logo or title.
 export function Navbar({
   site,
   admin,
@@ -177,11 +177,6 @@ export function Navbar({
           <SiteLogo site={site} height="1.2rem" />
         </a>
         <div class="nav-actions">
-          {site.aboutEnabled === 'on' ? (
-            <a href={urls.about()} class="nav-link">
-              About
-            </a>
-          ) : null}
           {admin ? <ComposeLink /> : null}
           <ThemeToggle />
           {navActions}

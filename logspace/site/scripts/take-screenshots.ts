@@ -4,7 +4,7 @@ import { join } from "node:path";
 import {
   baseURL,
   compose,
-  password,
+  imagesReady,
   root,
   startDemoSite,
 } from "./demo-site.ts";
@@ -22,17 +22,9 @@ try {
       timezoneId: "America/Los_Angeles",
     });
     const page = await context.newPage();
-    // The top of the page as it is, at twice its size, as <name>-<theme>.webp.
+    // Capture the current viewport at twice its size as <name>-<theme>.webp.
     async function shoot(name: string) {
-      await page.evaluate(() =>
-        Promise.all([
-          document.fonts.ready,
-          ...Array.from(
-            document.querySelectorAll<HTMLImageElement>("main img"),
-            (image) => image.decode().catch(() => {}),
-          ),
-        ]),
-      );
+      await imagesReady(page);
       const png = await page.screenshot();
       await new Bun.Image(png)
         .webp({ quality: 82 })
@@ -40,8 +32,24 @@ try {
     }
 
     // The public pages as readers see them, logged out.
-    await page.goto(baseURL);
-    await shoot("home");
+    for (const name of ["home", "articles", "media", "about"]) {
+      const path = name === "home" ? "/" : `/${name}`;
+      await page.goto(baseURL + path);
+      await expect(page.locator(".feed-tabs [aria-current]")).toHaveAttribute(
+        "href",
+        path,
+      );
+      await expect(page.getByRole("link", { name: "Subscribe" })).toBeVisible();
+      if (name !== "home") {
+        // Keep the subscription controls and tabs in view above the selected content.
+        await page
+          .locator(".intro-actions")
+          .evaluate((actions) =>
+            window.scrollBy(0, actions.getBoundingClientRect().top - 80),
+          );
+      }
+      await shoot(name);
+    }
 
     await page.goto(`${baseURL}/posts/mirastory1`);
     await expect(
@@ -49,9 +57,7 @@ try {
     ).toBeVisible();
     await shoot("post");
 
-    await context.request.post(`${baseURL}/admin/login`, {
-      form: { password },
-    });
+    await context.addCookies(site.adminCookies);
     await page.goto(`${baseURL}/admin/posts/new`);
     await compose(page, site.art, 0);
     await page.mouse.move(0, 0);

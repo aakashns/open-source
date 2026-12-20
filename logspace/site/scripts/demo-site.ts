@@ -12,7 +12,7 @@ import { fileURLToPath } from "node:url";
 export const root = fileURLToPath(new URL("../", import.meta.url));
 const port = 44119;
 export const baseURL = `http://127.0.0.1:${port}`;
-export const password = "fictional-demo-password";
+const password = "fictional-demo-password";
 
 export async function startDemoSite() {
   const temporary = await mkdtemp(join(tmpdir(), "logspace-demo-"));
@@ -23,7 +23,8 @@ export async function startDemoSite() {
     cwd: join(root, "../platform"),
     env: {
       ...process.env,
-      NODE_ENV: "production",
+      HOST: "127.0.0.1",
+      NODE_ENV: "test",
       LOGSPACE_DEMO: "1",
       LOGSPACE_DEMO_ART: art,
       PORT: String(port),
@@ -64,11 +65,34 @@ export async function startDemoSite() {
         { timeout: 30_000 },
       )
       .toBe(200);
+    // Sign in before enabling Turnstile. The demo uses its test keys and the
+    // platform’s local SES stand-in, with no real subscribers or outgoing mail.
+    const admin = await browser.newContext({ baseURL });
+    const post = (path: string, form: Record<string, string>) =>
+      admin.request.post(path, { form, failOnStatusCode: true });
+    await post("/admin/login", { password });
+    await post("/admin/integrations/email", {
+      provider: "ses",
+      from: "mira@example.com",
+      hourlyLimit: "1000",
+      sesRegion: "us-east-1",
+      sesEndpoint: `${baseURL}/dev/ses`,
+      sesAccessKeyId: "AKIAIOSFODNN7EXAMPLE",
+      sesSecretAccessKey: "wJalrXUtnFEMI/K7MDENG/bPxRfiCYEXAMPLEKEY",
+    });
+    await post("/admin/integrations/turnstile", {
+      siteKey: "1x00000000000000000000AA",
+      secretKey: "1x0000000000000000000000000000000AA",
+      enabled: "on",
+    });
+    await post("/admin/subscribers", { enabled: "on" });
+    const adminCookies = await admin.cookies();
+    await admin.close();
+    return { browser, temporary, art, adminCookies, close };
   } catch (error) {
     await close();
     throw error;
   }
-  return { browser, temporary, art, close };
 }
 
 // Each demo-art/<name>.svg as <dir>/<name>.png, at the size the SVG gives.
@@ -101,5 +125,24 @@ export async function compose(page: Page, art: string, delay: number) {
     .locator('input[name="image_uploads"]')
     .setInputFiles(join(art, "long-way-home.png"));
   await expect(page.locator("#composer-media img")).toBeVisible();
-  await expect(page.locator("#composer-preview img")).toBeVisible();
+  await expect(
+    page.locator("#composer-preview .carousel-inline img"),
+  ).toBeVisible();
+}
+
+// Hidden lightbox images stay lazy until opened, so waiting for all of them
+// to decode would hang both the screenshots and the recording.
+export async function imagesReady(page: Page) {
+  await page.evaluate(() =>
+    Promise.all([
+      document.fonts.ready,
+      ...Array.from(
+        document.querySelectorAll<HTMLImageElement>("main img:not(dialog img)"),
+        (image) => {
+          image.loading = "eager";
+          return image.decode();
+        },
+      ),
+    ]),
+  );
 }

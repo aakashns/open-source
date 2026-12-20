@@ -77,7 +77,7 @@ const brandingPage = (options: {
         <>
           <BrandingForm section={section} values={values} images={config} saved={saved} />
           {section === 'site' ? <BrandingIntro unconfigured={!configured} /> : null}
-          {isSiteConfigured(config) && section !== 'home-page' ? (
+          {isSiteConfigured(config) && section === 'site' ? (
             <Navbar site={config} admin navActions={<LogoutButton />} />
           ) : null}
         </>,

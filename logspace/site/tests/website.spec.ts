@@ -109,8 +109,13 @@ test("screenshots switch theme and load at twice their shown size", async ({
   for (const theme of ["light", "dark"]) {
     if (theme === "dark") await dark.click();
     const screenshots = page.locator(".screenshot img:visible");
-    await expect(screenshots).toHaveCount(3);
-    for (const screenshot of await screenshots.all()) {
+    const names = ["home", "articles", "media", "about", "post", "composer"];
+    await expect(screenshots).toHaveCount(names.length);
+    for (const [index, screenshot] of (await screenshots.all()).entries()) {
+      await expect(screenshot).toHaveAttribute(
+        "src",
+        `/screenshots/${names[index]}-${theme}.jpg`,
+      );
       await expect(screenshot).toHaveClass(theme);
       await screenshot.scrollIntoViewIfNeeded();
       await expect
