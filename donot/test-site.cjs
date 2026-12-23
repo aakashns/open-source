@@ -36,6 +36,9 @@ test("first launch explains Do Not before setup and skips the intro once protect
   await page.goto(url);
   await page.locator("#intro").waitFor();
   assert.match(await page.textContent("#intro-title"), /habits/);
+  const preview = page.locator("#intro img");
+  await preview.evaluate(image => image.decode());
+  assert.match(await preview.getAttribute("src"), /^\/today\.png/);
   const features = page.locator("#intro li");
   assert.equal(await features.count(), 4);
   assert.match(await features.nth(0).innerText(), /avoid/);
@@ -46,7 +49,7 @@ test("first launch explains Do Not before setup and skips the intro once protect
   assert.ok(await page.isHidden("main"));
   assert.equal(await page.evaluate(() => localStorage.getItem("donot.items.v1")), null);
 
-  for (const [width, height] of [[320, 568], [390, 700], [375, 812]]) {
+  for (const [width, height] of [[320, 568], [375, 667], [390, 700], [375, 812]]) {
     await page.setViewportSize({ width, height });
     const startButton = await page.locator("#start").boundingBox();
     const banner = await page.locator("#install").boundingBox();
@@ -206,18 +209,24 @@ test("success rates and streaks follow corrections across History pages and hand
   const streak = (row, days) => row
     .getByText(days + "-day streak", { exact: true }).waitFor();
   const rate = (row, percent) => row
-    .getByText(percent + "% success", { exact: true }).waitFor();
+    .getByText(percent + "%", { exact: true }).waitFor();
   await streak(current, 16);
   await rate(current, 100);
   assert.equal((await current.locator(".rate").boundingBox()).y,
     (await current.locator(".streak").boundingBox()).y);
   assert.ok(await page.locator("#rows .rate").last().isHidden());
+  const thumb = current.getByRole("img", { name: "success" });
+  assert.ok(await thumb.isVisible());
+  assert.equal(await thumb.evaluate(icon => getComputedStyle(icon).fill), "none");
+  assert.ok(await past.last().getByRole("img", { name: "success" }).isVisible());
+  assert.ok(await page.locator("#rows .stats svg").last().isHidden());
   await streak(past.last(), 3);
   await up.click();
   await streak(current, 17);
   await down.click();
   await current.locator(".streak").waitFor({ state: "hidden" });
   await rate(current, 94);
+  assert.ok(await current.getByRole("img", { name: "success" }).isVisible());
   await down.click();
   await streak(current, 16);
   await rate(current, 100);
@@ -493,7 +502,7 @@ test("the Today ring reflects avoided, did it and unmarked shares", async t => {
   assert.equal(await page.getAttribute("#did-arc", "stroke-dashoffset"), "-50");
   assert.equal(await page.textContent(".progress strong"), "3/4");
   assert.deepEqual(await page.locator("#rows .rate").allTextContents(),
-    ["100% success", "100% success", "0% success", ""]);
+    ["100%", "100%", "0%", ""]);
   await page.click(".progress");
   assert.deepEqual(await page.locator("#breakdown b").allTextContents(), ["2 · 50%", "1 · 25%", "1 · 25%"]);
   await page.click("#breakdown .close");
