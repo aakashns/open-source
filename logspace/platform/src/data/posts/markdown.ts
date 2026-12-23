@@ -1,5 +1,4 @@
-// Only emit markup we make. Raw HTML is text, images contribute their alt text, and
-// a link with an unsupported scheme keeps its label.
+// Only emit markup we make. Raw HTML is text. Unsupported links and images keep their labels.
 import { escapeAttribute, escapeHtml } from '#jsx/jsx-runtime'
 
 const options = {
@@ -8,6 +7,10 @@ const options = {
   autolinks: { url: true },
   tasklists: false,
 }
+
+// Email clients may strip the stylesheet or lack support for custom properties.
+const IMAGE_STYLE =
+  'display: inline; max-width: 100%; height: auto; border-radius: 8px; border-radius: var(--radius-xl, 8px)'
 
 export function renderMarkdown(source: string, postUrl: string, headingOffset: 0 | 1 = 0): string {
   // Like captions, keep line breaks in the writing. Bun passes code newlines through
@@ -36,6 +39,14 @@ export function renderMarkdown(source: string, postUrl: string, headingOffset: 0
           let url = URL.parse(href, postUrl)
           if (!url || !['http:', 'https:', 'mailto:'].includes(url.protocol)) return s
           return `<a href="${escapeAttribute(url.href)}" target="_blank" rel="noopener">${s}</a>`
+        },
+        image: (s, { src, title }) => {
+          let url = URL.parse(src)
+          if (!url || !['http:', 'https:'].includes(url.protocol)) return s
+          // Bun passes the alt text through text() already. Escape the remaining attribute delimiter.
+          let alt = s.replaceAll('"', '&quot;').replaceAll('\n', ' ')
+          let tooltip = title ? ` title="${escapeAttribute(title.replaceAll('\n', ' '))}"` : ''
+          return `<img src="${escapeAttribute(url.href)}" alt="${alt}"${tooltip} style="${IMAGE_STYLE}" referrerpolicy="no-referrer">`
         },
         table: (s) => `<table>${s}</table>`,
         thead: (s) => `<thead>${s}</thead>`,

@@ -118,16 +118,24 @@ describe('a new post', () => {
     await subscribe('reader@example.com')
     await publish([
       ['post_id', 'markdown01'],
-      ['markdown', 'Field *notes*\r\n\r\nThe **end**.\r\n\r\n[Yesterday](earlier)'],
+      [
+        'markdown',
+        'Field *notes*\r\n\r\nThe **end**.\r\n\r\n![Peak](https://images.example/peak.jpg)\r\n\r\n[Yesterday](earlier)',
+      ],
     ])
     await sent(1)
     let email = defined(emails[0], 'a message')
     expect(email.subject).toBe('Field notes')
-    expect(email.text).toContain('Field notes\nThe end.')
+    expect(email.text).toContain('Field notes\nThe end.\nPeak')
+    expect(email.html).toContain('<img src="https://images.example/peak.jpg" alt="Peak"')
+    expect(email.html).toMatch(
+      /<img [^>]*style="[^"]*max-width: 100%; height: auto; border-radius: 8px/,
+    )
     expect(email.html).toContain('<h1>Field <em>notes</em></h1><p>The <strong>end</strong>.</p>')
     let rss = await (await app.fetch('/rss.xml')).text()
     expect(email.html).toContain('href="https://example.com/posts/earlier"')
     expect(rss).toContain('href=&quot;https://example.com/posts/earlier&quot;')
+    expect(rss).toContain('&lt;img src=&quot;https://images.example/peak.jpg&quot;')
     expect(rss).toContain('<title>Field notes</title>')
     expect(rss).toContain('&lt;strong&gt;end&lt;/strong&gt;')
   })
