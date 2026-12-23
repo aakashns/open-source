@@ -90,11 +90,41 @@ test("the unlock form fits above the install banner on short screens", async t =
   });
   for (const [width, height] of [[320, 568], [390, 420], [640, 360]]) {
     await page.setViewportSize({ width, height });
-    await page.waitForFunction(() => document.documentElement.scrollHeight === innerHeight);
+    await page.waitForFunction(() => document.body.clientHeight === innerHeight);
+    assert.equal(await page.evaluate(() => document.documentElement.scrollHeight), height);
     const unlock = await page.locator("#enter").boundingBox();
     const banner = await page.locator("#install").boundingBox();
     assert.ok(unlock.y + unlock.height < banner.y);
   }
+});
+
+test("unlock stays at the visible bottom as the keyboard pans, resizes and closes", async t => {
+  const page = await open(t);
+  await page.goto(url);
+  await start(page);
+  await page.evaluate(() => {
+    window.dispatchEvent(new Event("appinstalled"));
+    window.dispatchEvent(new PageTransitionEvent("pagehide"));
+    window.dispatchEvent(new PageTransitionEvent("pageshow", { persisted: true }));
+  });
+  await page.locator("#gate").waitFor();
+  for (const [height, top, event] of [[812, 0, "resize"], [440, 0, "resize"],
+    [440, 150, "scroll"], [812, 0, "resize"]]) {
+    await page.evaluate(({ height, top, event }) => {
+      Object.defineProperties(visualViewport, {
+        height: { value: height, configurable: true },
+        offsetTop: { value: top, configurable: true },
+      });
+      visualViewport.dispatchEvent(new Event(event));
+    }, { height, top, event });
+    const header = await page.locator("header").boundingBox();
+    const title = await page.locator("#gate-title").boundingBox();
+    const button = await page.locator("#enter").boundingBox();
+    assert.ok(header.y >= top && title.y > header.y + header.height);
+    const gap = top + height - button.y - button.height;
+    assert.ok(gap >= 0 && gap <= 32);
+  }
+  await unlock(page);
 });
 
 test("daily responses, missed days, reflections, and removal across spring DST", async t => {
@@ -155,8 +185,8 @@ test("daily responses, missed days, reflections, and removal across spring DST",
   assert.equal(await page.locator("#days h3").count(), 18);
 });
 
-test("streaks carry into Today, follow corrections across History pages and break on missed days", async t => {
-  const page = await open(t);
+test("success rates and streaks follow corrections across History pages and handle missed days", async t => {
+  const page = await open(t, { viewport: { width: 320, height: 700 } });
   await page.clock.install({ time: new Date("2026-03-08T05:01:00Z") });
   await page.goto(url);
   const today = Date.UTC(2026, 2, 8) / 86400000;
@@ -175,14 +205,22 @@ test("streaks carry into Today, follow corrections across History pages and brea
   const past = page.locator("#days .row");
   const streak = (row, days) => row
     .getByText(days + "-day streak", { exact: true }).waitFor();
+  const rate = (row, percent) => row
+    .getByText(percent + "% success", { exact: true }).waitFor();
   await streak(current, 16);
+  await rate(current, 100);
+  assert.equal((await current.locator(".rate").boundingBox()).y,
+    (await current.locator(".streak").boundingBox()).y);
+  assert.ok(await page.locator("#rows .rate").last().isHidden());
   await streak(past.last(), 3);
   await up.click();
   await streak(current, 17);
   await down.click();
   await current.locator(".streak").waitFor({ state: "hidden" });
+  await rate(current, 94);
   await down.click();
   await streak(current, 16);
+  await rate(current, 100);
   await up.click();
   await streak(current, 17);
   await up.click();
@@ -193,6 +231,14 @@ test("streaks carry into Today, follow corrections across History pages and brea
   await past.nth(14).locator(".down.vote").click();
   await streak(current, 14);
   await streak(past.first(), 14);
+  await rate(current, 94);
+  await rate(past.nth(14), 50);
+  await rate(past.last(), 100);
+  await page.reload();
+  await unlock(page);
+  await rate(current, 94);
+  await streak(current, 14);
+  await page.click("#more");
   await past.nth(14).locator(".streak").waitFor({ state: "hidden" });
   await streak(past.last(), 1);
   await past.nth(14).locator(".vote:not(.down)").click();
@@ -203,6 +249,7 @@ test("streaks carry into Today, follow corrections across History pages and brea
   await current.locator(".streak").waitFor({ state: "hidden" });
   assert.ok(await past.first().locator(".streak").isHidden());
   await streak(past.nth(2), 16);
+  await rate(current, 100);
   await up.click();
   await streak(current, 1);
   await page.reload();
@@ -239,7 +286,7 @@ test("Home Screen installation and local edits during a connection loss", async 
   assert.ok(await page.evaluate(async () => {
     const manifest = await (await fetch(document.querySelector("link[rel=manifest]").href)).json();
     return manifest.display === "standalone" && manifest.start_url === "/" &&
-      (await Promise.all(manifest.icons.map(async icon => (await fetch(icon.src)).ok))).every(Boolean);
+      (await Promise.all([...manifest.icons, ...manifest.screenshots].map(async image => (await fetch(image.src)).ok))).every(Boolean);
   }));
 });
 
@@ -445,6 +492,8 @@ test("the Today ring reflects avoided, did it and unmarked shares", async t => {
   assert.equal(await page.getAttribute("#avoided-arc", "stroke-dasharray"), "50 100");
   assert.equal(await page.getAttribute("#did-arc", "stroke-dashoffset"), "-50");
   assert.equal(await page.textContent(".progress strong"), "3/4");
+  assert.deepEqual(await page.locator("#rows .rate").allTextContents(),
+    ["100% success", "100% success", "0% success", ""]);
   await page.click(".progress");
   assert.deepEqual(await page.locator("#breakdown b").allTextContents(), ["2 · 50%", "1 · 25%", "1 · 25%"]);
   await page.click("#breakdown .close");

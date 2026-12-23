@@ -1,4 +1,4 @@
-const version = "0.5.0";
+const version = "0.6.0";
 // Keep the existing registration for reminders and retire older offline copies.
 self.addEventListener("install", event => event.waitUntil(self.skipWaiting()));
 
