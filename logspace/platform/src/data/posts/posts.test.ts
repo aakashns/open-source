@@ -129,7 +129,23 @@ describe('Markdown', () => {
     expect(html).toContain('href="https://example.com/posts/markdown01#end"')
   })
 
-  it('formats writing, escapes HTML and omits images and unsafe links', () => {
+  it('renders external images inline with escaped attributes and plain alt text', () => {
+    let html = renderMarkdown(
+      `Before ![A **peak** & "<sky>"](https://images.example/a.jpg?w=800&h=400 'A "view"') after`,
+      postUrl,
+    )
+    expect(html).toContain('Before <img src="https://images.example/a.jpg?w=800&amp;h=400"')
+    expect(html).toContain('alt="A peak &amp; &quot;&lt;sky&gt;&quot;" title="A &quot;view&quot;"')
+    expect(html).toContain('> after</p>')
+  })
+
+  it('keeps only alt text for unsupported image URLs', () => {
+    for (let src of ['javascript:bad', 'data:image/png,abc', 'mailto:a@b.com', '/local.jpg', '']) {
+      expect(renderMarkdown(`![A & B](${src})`, postUrl)).toBe('<p>A &amp; B</p>')
+    }
+  })
+
+  it('formats writing, escapes HTML and omits unsafe links', () => {
     let html = renderMarkdown(
       [
         '# Notes',
@@ -138,7 +154,7 @@ describe('Markdown', () => {
         '> Three',
         '~~~html\n<b>\n~~~',
         '<script>bad()</script>',
-        '![alt](https://example.org/a.png)',
+        '<img src=x onerror=bad()>',
         '[bad](javascript:alert(1)) [data](data:text/html,bad) [safe](https://example.org/?x=1&y=2)',
       ].join('\n\n'),
       postUrl,

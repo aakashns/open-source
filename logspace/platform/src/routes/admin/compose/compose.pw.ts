@@ -344,6 +344,7 @@ test('Markdown keeps one draft, previews it in full and links long posts from th
 test('pasted Markdown keeps HTML inert in preview, post, feed and editor', async ({ page }) => {
   await openComposer(page)
   await page.getByRole('button', { name: 'Markdown' }).click()
+  await page.route('https://images.example/picture.jpg', (route) => route.fulfill({ path: photo }))
   const draft = [
     'A **title**',
     '<script>example()</script>',
@@ -354,12 +355,16 @@ test('pasted Markdown keeps HTML inert in preview, post, feed and editor', async
   ].join('\n\n')
   const input = page.getByRole('textbox', { name: 'Markdown' })
   await input.fill(draft)
-  // The fixture also fails the test if the browser tries to load anything off site.
   const check = async () => {
     const content = page.locator('.markdown[data-ignore]')
     await expect(content).toContainText('<script>example()</script>')
     await expect(content).toContainText('</textarea> still writing')
-    await expect(content.locator('script, [data-init], img')).toHaveCount(0)
+    await expect(content.locator('script, [data-init]')).toHaveCount(0)
+    await loadedImages(page, '.markdown img', 1)
+    await expect(content.getByRole('img', { name: 'Illustration' })).toHaveAttribute(
+      'src',
+      'https://images.example/picture.jpg',
+    )
     await expect(content.locator('a')).toHaveCount(1)
     await expect(content.locator('a')).toHaveAttribute('href', 'https://example.org/')
   }
@@ -372,4 +377,29 @@ test('pasted Markdown keeps HTML inert in preview, post, feed and editor', async
   await page.goto(url.replace('/posts/', '/admin/posts/') + '/edit')
   await expect(input).toHaveValue(draft)
   await check()
+})
+
+test('the feed shows more when a late image makes the post taller', async ({ page }) => {
+  const src = 'https://images.example/portrait.svg'
+  await page.route(src, (route) => route.fulfill({ path: photo }))
+  await openComposer(page)
+  await page.getByRole('button', { name: 'Markdown' }).click()
+  await page.getByRole('textbox', { name: 'Markdown' }).fill(`Notes\n\n![Portrait](${src})`)
+  await loadedImages(page, '.markdown img', 1)
+  await publish(page)
+
+  const image = Promise.withResolvers<void>()
+  await page.route(src, async (route) => {
+    await image.promise
+    await route.fulfill({
+      contentType: 'image/svg+xml',
+      body: '<svg xmlns="http://www.w3.org/2000/svg" width="1000" height="2000"/>',
+    })
+  })
+  await page.goto('/', { waitUntil: 'domcontentloaded' })
+  await expect(page.locator('html')).not.toHaveAttribute('data-nonce')
+  await expect(page.locator('.excerpt img')).toHaveAttribute('src', src)
+  await expect(page.getByText('Show more')).toBeHidden()
+  image.resolve()
+  await expect(page.getByText('Show more')).toBeVisible()
 })

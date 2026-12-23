@@ -53,7 +53,7 @@ export function Caption(props: { html: string }): Html {
   )
 }
 
-// Measure the actual layout so a short post needs no fade or extra link, even after a resize.
+// Measure the actual layout so a short post needs no fade or extra link, even after a resize or an image loads.
 const CHECK_LENGTH =
   "el.classList.toggle('clipped', el.firstElementChild.scrollHeight > el.firstElementChild.clientHeight)"
 
@@ -70,6 +70,7 @@ export function PostText(props: { post: Post; siteUrl: string; feed?: boolean })
     <div
       class="excerpt"
       data-init={CHECK_LENGTH}
+      data-on:load__capture={CHECK_LENGTH}
       data-on:resize__window={CHECK_LENGTH}
       data-on:focusout={CHECK_LENGTH}
     >

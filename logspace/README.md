@@ -27,6 +27,8 @@ Replace the domains with yours. Deploy asks for an admin password, starts LogSpa
 
 Write like a tweet, with **bold**, *italic*, and links that turn clickable on their own, and upload media directly. Every post has its own link; readers can follow along with RSS. Light and dark themes are built in.
 
+In **Markdown** mode, use `![A mountain at sunset](https://example.com/mountain.jpg)` to show an external image in a post, its email, and RSS. Readers who block remote images can still read the description.
+
 ## Updates and backups
 
 ```sh

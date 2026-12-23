@@ -1,5 +1,4 @@
-// Only emit markup we make. Raw HTML is text, images contribute their alt text, and
-// a link with an unsupported scheme keeps its label.
+// Only emit markup we make. Raw HTML is text. Unsupported links and images keep their labels.
 import { escapeAttribute, escapeHtml } from '#jsx/jsx-runtime'
 
 const options = {
@@ -36,6 +35,15 @@ export function renderMarkdown(source: string, postUrl: string, headingOffset: 0
           let url = URL.parse(href, postUrl)
           if (!url || !['http:', 'https:', 'mailto:'].includes(url.protocol)) return s
           return `<a href="${escapeAttribute(url.href)}" target="_blank" rel="noopener">${s}</a>`
+        },
+        image: (s, { src, title }) => {
+          let url = URL.parse(src)
+          if (!url || !['http:', 'https:'].includes(url.protocol)) return s
+          // Bun passes the alt text through text() already. Escape the remaining attribute delimiter.
+          let alt = s.replaceAll('"', '&quot;').replaceAll('\n', ' ')
+          let tooltip = title ? ` title="${escapeAttribute(title.replaceAll('\n', ' '))}"` : ''
+          // Keep large images inside the column even when email clients strip the stylesheet.
+          return `<img src="${escapeAttribute(url.href)}" alt="${alt}"${tooltip} style="display: inline; max-width: 100%; height: auto" referrerpolicy="no-referrer">`
         },
         table: (s) => `<table>${s}</table>`,
         thead: (s) => `<thead>${s}</thead>`,
