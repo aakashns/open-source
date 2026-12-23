@@ -17,6 +17,7 @@ let started = performance.now()
 let result = await Bun.build({
   entrypoints: [path.join(ROOT, 'src/cli/index.ts')],
   compile: {
+    aot: true,
     outfile: OUTFILE,
     // It's configured with environment variables only, wherever it's run from.
     autoloadDotenv: false,
