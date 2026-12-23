@@ -69,6 +69,10 @@
     --button-size: var(--icon-button);
   }
 
+  .nav-actions > form {
+    display: flex;
+  }
+
   .nav-actions > [data-variant='default'] {
     /* Half the space beside the visible icon, about 0.75rem wide inside its button. */
     margin-inline-start: calc((var(--icon-button) - 0.75rem) / 4);

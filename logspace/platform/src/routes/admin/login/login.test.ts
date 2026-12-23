@@ -2,7 +2,7 @@
 import { afterAll, beforeEach, describe, expect, it } from 'bun:test'
 import { Effect, Redacted } from 'effect'
 
-import { ADMIN_PASSWORD, defined, makeTestApp } from '../../../../test/app.ts'
+import { ADMIN_PASSWORD, capture, defined, makeTestApp } from '../../../../test/app.ts'
 import { TEST_SITE_CONFIG } from '../../../../test/seed.ts'
 import { SiteConfigCommands } from '../../../data/site/commands.ts'
 import { TURNSTILE_SECRET_PURPOSE } from '../../../data/site/site.ts'
@@ -80,7 +80,9 @@ describe('logging in', () => {
     let page = await app.fetch('/admin', { headers: { Cookie: cookie } })
     let html = await page.text()
     expect(page.status).toBe(200)
-    expect(html).not.toMatch(/<header[^]*Log out[^]*<\/header>/)
+    let navbar = capture(html, /<header id="navbar"[^>]*>(.*?)<\/header>/)
+    expect(navbar).toContain('<form method="post" action="/admin/logout">')
+    expect(navbar).toContain('aria-label="Log out"><svg')
     expect(html).toMatch(
       /<main>.*<form method="post" action="\/admin\/logout">.*>Log out<\/button>/,
     )

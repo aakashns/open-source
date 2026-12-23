@@ -7,7 +7,7 @@ import type { Child, Html } from '#jsx/jsx-runtime'
 
 import { urls } from '../lib/urls.ts'
 import css from './controls.css' with { type: 'text' }
-import { CheckIcon, ComposeIcon, MoonIcon, ShareIcon, SunIcon } from './icons.tsx'
+import { CheckIcon, ComposeIcon, LogoutIcon, MoonIcon, ShareIcon, SunIcon } from './icons.tsx'
 import { stylesheet } from './stylesheet.ts'
 import { Button } from './ui/button.tsx'
 
@@ -72,6 +72,24 @@ export function ComposeLink(): Html {
         <ComposeIcon />
       </Button>
     </Tooltip>
+  )
+}
+
+export function LogoutButton({ link = false }: { link?: boolean }): Html {
+  return (
+    <form method="post" action={urls.admin.logout()}>
+      {link ? (
+        <Button type="submit" variant="link" size="sm">
+          Log out
+        </Button>
+      ) : (
+        <Tooltip label="Log out">
+          <Button type="submit" variant="ghost" size="icon-lg" aria-label="Log out">
+            <LogoutIcon />
+          </Button>
+        </Tooltip>
+      )}
+    </form>
   )
 }
 

@@ -7,6 +7,7 @@ import type { Html } from '#jsx/jsx-runtime'
 import { THEME_COOKIE_NAME } from '../../components/controls.tsx'
 import type { PageContext } from '../../components/document.tsx'
 import { SiteConfigQueries } from '../../data/site/queries.ts'
+import { isSiteConfigured } from '../../data/site/site.ts'
 import { canSubscribe } from '../../data/site/subscriptions.ts'
 import { Assets } from './assets.ts'
 import { ADMIN_HINT_COOKIE } from './admin-session.ts'
@@ -22,21 +23,30 @@ export const param = (name: string) => Effect.map(HttpRouter.params, (params) =>
 
 // What every page needs to know about the request. The nonce is new for every response:
 // Datastar runs its expressions with it (see ../components/controls.tsx), and nothing else can run.
-export const pageContext = Effect.gen(function* () {
+export const pageContextFor = Effect.fnUntraced(function* (area: 'public' | 'admin' | 'login') {
   let request = yield* HttpServerRequest.HttpServerRequest
   let assets = yield* Assets
   let theme = request.cookies[THEME_COOKIE_NAME]
   let site = yield* (yield* SiteConfigQueries).saved
+  let navbarAction: PageContext['navbarAction']
+  if (area === 'admin') navbarAction = 'logout'
+  if (area === 'public' && isSiteConfigured(site) && (yield* canSubscribe(site))) {
+    navbarAction = 'subscribe'
+  }
   return {
     site,
-    canSubscribe: yield* canSubscribe(site),
+    navbarAction,
     theme: theme === 'light' || theme === 'dark' ? theme : undefined,
-    admin: request.cookies[ADMIN_HINT_COOKIE] === '1',
+    // Only public pages need the hint. The login page can have a stale cookie.
+    showCompose:
+      area === 'admin' || (area === 'public' && request.cookies[ADMIN_HINT_COOKIE] === '1'),
     nonce: crypto.getRandomValues(new Uint8Array(16)).toHex(),
     stylesheet: assets.stylesheet,
     datastarHref: assets.datastarHref,
   } satisfies PageContext
 })
+
+export const pageContext = pageContextFor('public')
 
 // Where Cloudflare's Turnstile widget comes from: its script, and the frame it shows.
 const TURNSTILE_ORIGIN = 'https://challenges.cloudflare.com'
