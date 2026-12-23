@@ -72,7 +72,7 @@ Pages run no scripts but LogSpace's own, under a strict Content Security Policy,
 
 ## Local development
 
-With Bun 1.4.4 or later, run the following from `logspace/` to start a temporary blog populated with sample posts.
+With Bun 1.5.0 or later, run the following from `logspace/` to start a temporary blog populated with sample posts.
 
 ```sh
 cd platform
