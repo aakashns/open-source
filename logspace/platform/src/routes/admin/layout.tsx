@@ -1,6 +1,6 @@
 import type { Child, Html } from '#jsx/jsx-runtime'
 
-import { LogOutButton } from '../../components/controls.tsx'
+import { LogoutButton } from '../../components/controls.tsx'
 import { Document, type PageContext } from '../../components/document.tsx'
 import { stylesheet } from '../../components/stylesheet.ts'
 import { Button } from '../../components/ui/button.tsx'
@@ -30,7 +30,7 @@ export function AdminLandingHeading({ title }: { title: string }): Html {
   return (
     <div class="admin-heading">
       <h1 class="page-title">{title}</h1>
-      <LogOutButton link />
+      <LogoutButton link />
     </div>
   )
 }

@@ -54,7 +54,7 @@
   }
 
   .nav-actions {
-    /* Tighten the padding on narrow screens before wrapping the last button. */
+    /* Tighten the padding on narrow screens before wrapping Subscribe. */
     --icon-button: clamp(1.125rem, 11vw, 2rem);
     display: flex;
     margin-inline-start: auto;
@@ -69,8 +69,11 @@
     --button-size: var(--icon-button);
   }
 
-  .nav-actions > [data-variant='default'],
   .nav-actions > form {
+    display: flex;
+  }
+
+  .nav-actions > [data-variant='default'] {
     /* Half the space beside the visible icon, about 0.75rem wide inside its button. */
     margin-inline-start: calc((var(--icon-button) - 0.75rem) / 4);
   }

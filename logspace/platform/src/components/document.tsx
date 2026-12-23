@@ -6,7 +6,7 @@ import type { PageMeta, PreloadImage } from '../data/posts/presentation.ts'
 import { getIconHref, getSiteImageHref } from '../data/site/site-images.ts'
 import { isSiteConfigured, type SavedSiteConfig, type SiteConfig } from '../data/site/site.ts'
 import { urls } from '../lib/urls.ts'
-import { ComposeLink, CONTROLS_STYLES, LogOutButton, ThemeToggle } from './controls.tsx'
+import { ComposeLink, CONTROLS_STYLES, LogoutButton, ThemeToggle } from './controls.tsx'
 import layoutCss from './layout.css' with { type: 'text' }
 import legacyCss from './legacy.css' with { type: 'text' }
 import resetCss from './reset.css' with { type: 'text' }
@@ -180,7 +180,7 @@ function Navbar({ site, page }: { site: SiteConfig; page: PageContext }): Html {
           {page.navbarAction === 'subscribe' ? (
             <Button href={urls.subscribe()}>Subscribe</Button>
           ) : null}
-          {page.navbarAction === 'logout' ? <LogOutButton /> : null}
+          {page.navbarAction === 'logout' ? <LogoutButton /> : null}
         </div>
       </div>
     </header>

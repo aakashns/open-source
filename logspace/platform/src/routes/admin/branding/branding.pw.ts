@@ -65,11 +65,14 @@ test('Log out stays visible and works after saving a long site title on mobile',
   let navbar = page.getByRole('banner')
   await expect(navbar.getByRole('link', { name: title })).toBeVisible()
   await page.evaluate(() => window.scrollTo(0, 0))
-  await expect(navbar.getByRole('button', { name: 'Toggle dark mode' })).toBeInViewport({
-    ratio: 1,
-  })
+  let theme = navbar.getByRole('button', { name: 'Toggle dark mode' })
+  await expect(theme).toBeInViewport({ ratio: 1 })
   let logout = navbar.getByRole('button', { name: 'Log out' })
   await expect(logout).toBeInViewport({ ratio: 1 })
-  await logout.click()
+  await theme.focus()
+  await page.keyboard.press('Tab')
+  await expect(logout).toBeFocused()
+  await expect(navbar.getByText('Log out')).toHaveCSS('opacity', '1')
+  await page.keyboard.press('Enter')
   await expect(page).toHaveURL(/\/admin\/login$/)
 })
