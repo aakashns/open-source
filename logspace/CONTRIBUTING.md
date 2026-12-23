@@ -1,6 +1,6 @@
 # Contributing
 
-Small, focused pull requests are welcome. Open an [issue](https://github.com/aakashns/aak.sh/issues) before a large change. Use [Bun](https://bun.com) 1.4.4 or later.
+Small, focused pull requests are welcome. Open an [issue](https://github.com/aakashns/aak.sh/issues) before a large change. Use [Bun](https://bun.com) 1.5.0 or later.
 
 ## Platform
 

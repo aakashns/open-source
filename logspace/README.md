@@ -17,7 +17,7 @@ curl -fsSL https://logspace.aak.sh/install.sh | sh
 sudo logspace deploy example.com www.example.com
 ```
 
-Replace the domains with yours. Deploy asks for an admin password, starts LogSpace, enables HTTPS, and redirects the second domain to the first. The installer also supports macOS for local use.
+Replace the domains with yours. Deploy asks for an admin password, starts LogSpace, enables HTTPS, and redirects the second domain to the first. Releases currently include Linux x64 and ARM64 binaries. On macOS, follow the [local development instructions](#local-development).
 
 ## Publish
 
@@ -72,7 +72,7 @@ Pages run no scripts but LogSpace's own, under a strict Content Security Policy,
 
 ## Local development
 
-With Bun 1.4.4 or later, run the following from `logspace/` to start a temporary blog populated with sample posts.
+With Bun 1.5.0 or later, run the following from `logspace/` to start a temporary blog populated with sample posts.
 
 ```sh
 cd platform
