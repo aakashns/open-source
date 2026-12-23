@@ -3,28 +3,28 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-  <meta name="donot-version" content="0.6.0">
+  <meta name="donot-version" content="0.6.1">
   <title>Do Not — Daily habit tracker</title>
   <meta name="description" content="Track the things you want to avoid each day. Check in and see your success rates and streaks. Your list stays on this device.">
   <meta name="theme-color" content="#000000">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-title" content="Do Not">
   <link rel="canonical" href="https://donot.aak.sh/">
-  <link rel="manifest" href="/app.webmanifest?v=0.6.0">
-  <link rel="icon" href="/favicon.png?v=0.6.0" type="image/png">
-  <link rel="apple-touch-icon" href="/apple-touch-icon.png?v=0.6.0">
+  <link rel="manifest" href="/app.webmanifest?v=0.6.1">
+  <link rel="icon" href="/favicon.png?v=0.6.1" type="image/png">
+  <link rel="apple-touch-icon" href="/apple-touch-icon.png?v=0.6.1">
   <meta property="og:type" content="website">
   <meta property="og:url" content="https://donot.aak.sh/">
   <meta property="og:title" content="Do Not — Daily habit tracker">
   <meta property="og:description" content="A daily checklist for things you want to avoid. See your success rate and streak for each habit.">
-  <meta property="og:image" content="https://donot.aak.sh/social.png?v=0.6.0">
+  <meta property="og:image" content="https://donot.aak.sh/social.png?v=0.6.1">
   <meta property="og:image:width" content="1200">
   <meta property="og:image:height" content="630">
   <meta property="og:image:alt" content="Do Not showing today’s checklist with a success rate and streak under each habit.">
   <meta name="twitter:card" content="summary_large_image">
-  <link rel="stylesheet" href="/style.css?v=0.6.0">
-  <script type="module" src="/app.js?v=0.6.0"></script>
-  <script defer src="/install.js?v=0.6.0"></script>
+  <link rel="stylesheet" href="/style.css?v=0.6.1">
+  <script type="module" src="/app.js?v=0.6.1"></script>
+  <script defer src="/install.js?v=0.6.1"></script>
 </head>
 <body>
   <svg width="0" height="0" class="symbols" aria-hidden="true">
@@ -38,7 +38,7 @@
   </svg>
   <header>
     <div class="brand">
-      <img src="/mark.svg?v=0.6.0" alt="" width="28" height="28">
+      <img src="/mark.svg?v=0.6.1" alt="" width="28" height="28">
       Do Not
     </div>
     <button id="update" class="pill" hidden>Update</button>
@@ -53,13 +53,13 @@
     </button>
   </header>
   <button id="install" aria-label="Add to Home Screen" hidden>
-    <img src="/icon-192.png?v=0.6.0" width="44" height="44" alt="">
+    <img src="/icon-192.png?v=0.6.1" width="44" height="44" alt="">
     <span>Add to Home Screen<small>Quick access and 10 PM reminders</small></span>
     <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 15V2m-4 4 4-4 4 4M8 10H5a2 2 0 0 0-2 2v8a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-8a2 2 0 0 0-2-2h-3"/></svg>
   </button>
   <noscript>Enable JavaScript to use Do Not.</noscript>
   <section id="intro" aria-labelledby="intro-title" hidden>
-    <img src="/checklist.svg?v=0.6.0" width="260" height="161" alt="">
+    <img src="/checklist.svg?v=0.6.1" width="260" height="161" alt="">
     <h1 id="intro-title">Track the habits you want to break</h1>
     <ul>
       <li>
@@ -88,7 +88,7 @@
         <rect x="7" y="33" width="66" height="50" rx="13" fill="#f8f8fa"/>
         <path d="M40 54v11" stroke="#161619" stroke-width="7"/><circle cx="40" cy="54" r="5" stroke="none" fill="#161619"/>
       </svg>
-      <img src="/mark.svg?v=0.6.0" width="34" height="34" alt="">
+      <img src="/mark.svg?v=0.6.1" width="34" height="34" alt="">
     </div>
     <h1 id="gate-title">Create a passcode</h1>
     <p id="gate-note"></p>
@@ -114,7 +114,7 @@
       <div id="today-list" class="list empty">
         <div id="rows"></div>
         <div id="welcome">
-          <img src="/checklist.svg?v=0.6.0" width="226" height="140" alt="">
+          <img src="/checklist.svg?v=0.6.1" width="226" height="140" alt="">
           <h2>What do you want to avoid?</h2>
           <p>Start with one thing, like hitting snooze<br>or scrolling in bed.</p>
         </div>
@@ -146,7 +146,7 @@
   </dialog>
   <template id="row">
     <div class="row">
-      <button class="action"><span></span><small class="stats"><span class="rate"></span><span class="streak"></span></small></button>
+      <button class="action"><span></span><small class="stats"><span class="rate"></span><svg role="img" aria-label="success"><use href="#thumb"/></svg><span class="streak"></span></small></button>
       <button class="vote down" data-outcome="didIt"><svg aria-hidden="true"><use href="#thumb"/></svg></button>
       <button class="vote" data-outcome="avoided"><svg aria-hidden="true"><use href="#thumb"/></svg></button>
     </div>

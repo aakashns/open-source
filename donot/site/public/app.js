@@ -1,6 +1,6 @@
-import { inspect, openVault, storageKey, writeVault } from "./vault.js?v=0.6.0";
-import { offerReminder } from "./reminders.js?v=0.6.0";
-import { actionFrom, active, dateFor, itemStats, localDay, remove, toggle } from "./checklist.js?v=0.6.0";
+import { inspect, openVault, storageKey, writeVault } from "./vault.js?v=0.6.1";
+import { offerReminder } from "./reminders.js?v=0.6.1";
+import { actionFrom, active, dateFor, itemStats, localDay, remove, toggle } from "./checklist.js?v=0.6.1";
 
 const $ = selector => document.querySelector(selector);
 const pageSize = 14;
@@ -195,7 +195,7 @@ function setOutcome(row, outcome) {
 function updateStats(item, labels) {
   for (const { day, success, streak } of itemStats(item, today - daysShown, today)) {
     const label = labels.get(day);
-    const rateText = success === null ? "" : success + "% success";
+    const rateText = success === null ? "" : success + "%";
     const streakText = streak ? streak + "-day streak" : "";
     if (label.rate.textContent !== rateText) label.rate.textContent = rateText;
     if (label.streak.textContent !== streakText) label.streak.textContent = streakText;
