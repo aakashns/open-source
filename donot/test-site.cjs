@@ -36,6 +36,9 @@ test("first launch explains Do Not before setup and skips the intro once protect
   await page.goto(url);
   await page.locator("#intro").waitFor();
   assert.match(await page.textContent("#intro-title"), /habits/);
+  const preview = page.locator("#intro img");
+  await preview.evaluate(image => image.decode());
+  assert.match(await preview.getAttribute("src"), /^\/today\.png/);
   const features = page.locator("#intro li");
   assert.equal(await features.count(), 4);
   assert.match(await features.nth(0).innerText(), /avoid/);
@@ -46,7 +49,7 @@ test("first launch explains Do Not before setup and skips the intro once protect
   assert.ok(await page.isHidden("main"));
   assert.equal(await page.evaluate(() => localStorage.getItem("donot.items.v1")), null);
 
-  for (const [width, height] of [[320, 568], [390, 700], [375, 812]]) {
+  for (const [width, height] of [[320, 568], [375, 667], [390, 700], [375, 812]]) {
     await page.setViewportSize({ width, height });
     const startButton = await page.locator("#start").boundingBox();
     const banner = await page.locator("#install").boundingBox();
@@ -212,7 +215,9 @@ test("success rates and streaks follow corrections across History pages and hand
   assert.equal((await current.locator(".rate").boundingBox()).y,
     (await current.locator(".streak").boundingBox()).y);
   assert.ok(await page.locator("#rows .rate").last().isHidden());
-  assert.ok(await current.getByRole("img", { name: "success" }).isVisible());
+  const thumb = current.getByRole("img", { name: "success" });
+  assert.ok(await thumb.isVisible());
+  assert.equal(await thumb.evaluate(icon => getComputedStyle(icon).fill), "none");
   assert.ok(await past.last().getByRole("img", { name: "success" }).isVisible());
   assert.ok(await page.locator("#rows .stats svg").last().isHidden());
   await streak(past.last(), 3);

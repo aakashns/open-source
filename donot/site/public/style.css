@@ -149,7 +149,7 @@ button.progress:disabled { opacity: 1; }
   font-weight: 500;
   letter-spacing: normal;
 }
-.stats svg { width: 1em; height: 1em; margin-left: .25em; fill: currentColor; }
+.stats svg { width: 1em; height: 1em; margin-left: .25em; }
 .rate:empty + svg { display: none; }
 .streak:not(:empty)::before { content: "·"; margin-inline: .35em; }
 .vote { width: 48px; height: 48px; border-radius: 50%; flex-shrink: 0; }
@@ -226,11 +226,31 @@ textarea { width: 100%; margin-top: 9px; padding: 12px 14px; display: block; res
 }
 
 #intro, #gate { width: min(100%, 340px); margin: clamp(32px, 10vh, 110px) auto 0; text-align: center; }
-#intro img { display: block; width: min(100%, 260px); height: auto; margin: 0 auto 24px; }
+body:has(#intro:not([hidden])) {
+  display: flex;
+  flex-direction: column;
+  height: 100svh;
+}
+#intro {
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  margin-top: clamp(12px, 3vh, 36px);
+}
+#intro > :not(img) { flex: none; }
+#intro img {
+  display: block;
+  width: 100%;
+  height: auto;
+  min-height: 144px;
+  object-fit: contain;
+  margin: 0 auto 20px;
+}
+#start { margin-top: 0; }
 #intro h1 { font-size: clamp(30px, 8.5vw, 36px); text-wrap: balance; }
 #intro ul {
   width: fit-content;
-  margin: 26px auto 32px;
+  margin: 22px auto 26px;
   padding: 0;
   color: #c6c6cc;
   text-align: left;
@@ -309,23 +329,26 @@ html:has(#install:not([hidden])) { scroll-padding-bottom: calc(106px + env(safe-
   #intro ul { font-size: 14px; }
   #intro li { gap: 9px; }
 }
-@media (max-height: 760px) {
-  #intro { margin-top: 32px; }
-  #intro img { width: 205px; margin-bottom: 18px; }
+@media (max-height: 800px) {
+  #intro { margin-top: 16px; }
+  #intro img { margin-bottom: 14px; }
+  #intro ul { margin: 16px auto 20px; }
+  #intro li + li { margin-top: 10px; }
 }
 @media (max-height: 680px) {
-  #intro, #gate { margin-top: 20px; }
-  #intro img { width: 170px; margin-bottom: 12px; }
-  #intro ul { margin: 18px auto 22px; }
-  #intro li + li { margin-top: 10px; }
-  #start { margin-top: 0; }
+  #gate { margin-top: 20px; }
   .padlock { height: 54px; width: 50px; margin-bottom: 14px; }
   .padlock img { width: 24px; height: 24px; }
+  #intro { margin-top: 10px; }
+  #intro img { margin-bottom: 10px; }
+  #intro h1 { font-size: 26px; }
+  #intro ul { margin: 12px auto 14px; font-size: 14px; }
+  #intro li + li { margin-top: 6px; }
 }
 
-@media (max-height: 600px) {
-  #intro { margin-top: 10px; }
-  #intro img { width: 142px; }
+@media (max-height: 560px) {
+  body:has(#intro:not([hidden])) { height: auto; }
+  #intro img { height: 180px; }
 }
 
 #update { color: var(--green); padding-inline: 12px; }
