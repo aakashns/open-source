@@ -80,7 +80,9 @@ describe('logging in', () => {
     let page = await app.fetch('/admin', { headers: { Cookie: cookie } })
     let html = await page.text()
     expect(page.status).toBe(200)
-    expect(html).not.toMatch(/<header[^]*Log out[^]*<\/header>/)
+    expect(html).toMatch(
+      /<header[^>]*>.*<form method="post" action="\/admin\/logout">.*>Log out<\/button>.*<\/header>/,
+    )
     expect(html).toMatch(
       /<main>.*<form method="post" action="\/admin\/logout">.*>Log out<\/button>/,
     )

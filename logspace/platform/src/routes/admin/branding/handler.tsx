@@ -3,7 +3,7 @@ import { Effect, Struct } from 'effect'
 import { HttpRouter, HttpServerRequest, HttpServerResponse } from 'effect/http'
 
 import type { Html } from '#jsx/jsx-runtime'
-import { Navbar } from '../../../components/document.tsx'
+import { NavbarTitle } from '../../../components/document.tsx'
 import { SiteConfigCommands } from '../../../data/site/commands.ts'
 import { SiteConfigQueries } from '../../../data/site/queries.ts'
 import {
@@ -15,7 +15,6 @@ import {
   type SiteImageKind,
   type SiteText,
 } from '../../../data/site/site.ts'
-import { canSubscribe } from '../../../data/site/subscriptions.ts'
 import { readForm, UPLOAD_TOO_LARGE_MESSAGE } from '../../../lib/http/forms.ts'
 import { requestUrl } from '../../../lib/http/pages.ts'
 import { redirect, textResponse } from '../../../lib/http/responses.ts'
@@ -77,9 +76,7 @@ const brandingPage = (options: {
         <>
           <BrandingForm section={section} values={values} images={config} saved={saved} />
           {section === 'site' ? <BrandingIntro unconfigured={!configured} /> : null}
-          {configured && section === 'site' ? (
-            <Navbar site={config} configured canSubscribe={yield* canSubscribe(config)} admin />
-          ) : null}
+          {configured && section === 'site' ? <NavbarTitle site={config} /> : null}
         </>,
       )
     }

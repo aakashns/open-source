@@ -54,7 +54,9 @@ test('branding sections save independently and keep drafts and validation feedba
   await expect(page.getByText('A bit about me')).toBeVisible()
 })
 
-test('the navbar stays clear of logout when the site title is saved', async ({ page }) => {
+test('Log out stays visible and works after saving a long site title on mobile', async ({
+  page,
+}) => {
   let site = page.getByRole('form', { name: 'Site' })
   await page.setViewportSize({ width: 320, height: 640 })
   let title = 'A much longer title than will fit on a phone'
@@ -66,8 +68,8 @@ test('the navbar stays clear of logout when the site title is saved', async ({ p
   await expect(navbar.getByRole('button', { name: 'Toggle dark mode' })).toBeInViewport({
     ratio: 1,
   })
-  await expect(navbar.getByRole('button', { name: 'Log out' })).toHaveCount(0)
-  await page.getByRole('link', { name: 'Manage Site' }).click()
-  await page.getByRole('main').getByRole('button', { name: 'Log out' }).click()
+  let logout = navbar.getByRole('button', { name: 'Log out' })
+  await expect(logout).toBeInViewport({ ratio: 1 })
+  await logout.click()
   await expect(page).toHaveURL(/\/admin\/login$/)
 })

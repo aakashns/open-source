@@ -281,7 +281,7 @@ describe('the site’s images', () => {
     let html = await (await app.fetch('/')).text()
     // Without a dark theme logo, the logo is in both themes.
     expect(html).toContain(
-      `<a href="/" class="navbar-title"><img src="/site/logo.webp?v=${savedLogo.version}&amp;auto=1" alt="Test Site" width="256" height="64" class="site-logo" style="height: 1.2rem"></a>`,
+      `<a id="navbar-title" href="/" class="navbar-title"><img src="/site/logo.webp?v=${savedLogo.version}&amp;auto=1" alt="Test Site" width="256" height="64" class="site-logo" style="height: 1.2rem"></a>`,
     )
     expect(html).toContain(
       `<meta property="og:image" content="https://example.com/site/banner.jpg?v=${bannerImage.version}">`,

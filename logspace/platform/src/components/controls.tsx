@@ -75,6 +75,16 @@ export function ComposeLink(): Html {
   )
 }
 
+export function LogOutButton({ link = false }: { link?: boolean }): Html {
+  return (
+    <form method="post" action={urls.admin.logout()}>
+      <Button type="submit" variant={link ? 'link' : 'default'} size={link ? 'sm' : 'default'}>
+        Log out
+      </Button>
+    </form>
+  )
+}
+
 // Opens the OS share sheet for the button's link. Where the Web Share API isn't available (e.g.
 // Firefox on desktop), it copies the link instead and shows a check mark for two seconds. The
 // `_shared` signal (declared on <body>, see document.tsx) holds the link copied last, so the

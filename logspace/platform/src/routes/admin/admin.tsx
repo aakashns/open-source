@@ -1,11 +1,11 @@
 // What every page under /admin shares: the admin layout, a page with a short message, and the
 // login that all but the login page need.
 import { Effect } from 'effect'
-import { HttpServerResponse } from 'effect/http'
+import { HttpRouter, HttpServerResponse } from 'effect/http'
 
 import type { Child } from '#jsx/jsx-runtime'
 import { MalformedForm, UPLOAD_TOO_LARGE_MESSAGE, UploadTooLarge } from '../../lib/http/forms.ts'
-import { pageContext, pageResponse, requestUrl } from '../../lib/http/pages.ts'
+import { pageContextFor, pageResponse, requestUrl } from '../../lib/http/pages.ts'
 import { privately, redirect, textResponse } from '../../lib/http/responses.ts'
 import { AdminAuth, type AdminSession } from '../../lib/http/admin-session.ts'
 import { urls } from '../../lib/urls.ts'
@@ -23,8 +23,9 @@ export const adminPage = (
   },
 ) =>
   Effect.gen(function* () {
-    let page = yield* pageContext
     let { pathname } = yield* requestUrl
+    let { route } = yield* HttpRouter.RouteContext
+    let page = yield* pageContextFor(route.path === urls.admin.login() ? 'login' : 'admin')
     return pageResponse(
       page,
       <AdminPage page={page} path={pathname} title={title} styles={options?.styles ?? ''}>

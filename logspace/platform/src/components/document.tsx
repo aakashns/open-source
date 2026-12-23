@@ -6,7 +6,7 @@ import type { PageMeta, PreloadImage } from '../data/posts/presentation.ts'
 import { getIconHref, getSiteImageHref } from '../data/site/site-images.ts'
 import { isSiteConfigured, type SavedSiteConfig, type SiteConfig } from '../data/site/site.ts'
 import { urls } from '../lib/urls.ts'
-import { ComposeLink, CONTROLS_STYLES, ThemeToggle } from './controls.tsx'
+import { ComposeLink, CONTROLS_STYLES, LogOutButton, ThemeToggle } from './controls.tsx'
 import layoutCss from './layout.css' with { type: 'text' }
 import legacyCss from './legacy.css' with { type: 'text' }
 import resetCss from './reset.css' with { type: 'text' }
@@ -30,12 +30,10 @@ const APP_NAME = 'LogSpace'
 // What every page needs to know about the request it's for (see ../lib/http/pages.ts).
 export interface PageContext {
   readonly site: SavedSiteConfig
-  readonly canSubscribe: boolean
+  readonly navbarAction: 'subscribe' | 'logout' | undefined
   // The user's saved theme; undefined follows the system preference.
   readonly theme?: 'light' | 'dark' | undefined
-  // Whether the browser says it's logged in as admin (not checked: it only shows the navbar's
-  // link to the composer).
-  readonly admin?: boolean | undefined
+  readonly showCompose: boolean
   // The Content-Security-Policy nonce for this response, which Datastar runs its expressions
   // with (see ../lib/http/pages.ts).
   readonly nonce: string
@@ -143,12 +141,7 @@ export function Document(props: DocumentProps): Html {
           </head>
           {/* `_shared` is the link a share button copied last (see ShareButton). */}
           <body data-signals="{_shared: ''}">
-            <Navbar
-              site={site}
-              configured={configured}
-              canSubscribe={page.canSubscribe}
-              admin={page.admin}
-            />
+            <Navbar site={site} page={page} />
             <main>{children}</main>
             {/* Datastar only runs the buttons (and the admin composer), so it's fetched at a
                 low priority, after the page's photos: a module script never blocks the page. */}
@@ -171,18 +164,7 @@ const SCROLL_NAVBAR =
   "if (y !== $_navY) el.classList.toggle('navbar-hidden', y > el.offsetHeight && y > $_navY); " +
   '$_navY = y'
 
-// Branding also refreshes the navbar when a section changes its logo or title.
-export function Navbar({
-  site,
-  configured,
-  canSubscribe,
-  admin,
-}: {
-  site: SiteConfig
-  configured: boolean
-  canSubscribe: boolean
-  admin?: boolean | undefined
-}): Html {
+function Navbar({ site, page }: { site: SiteConfig; page: PageContext }): Html {
   return (
     <header
       id="navbar"
@@ -191,16 +173,26 @@ export function Navbar({
       data-on:scroll__window={SCROLL_NAVBAR}
     >
       <div class="navbar-content">
-        <a href={urls.home()} class="navbar-title">
-          <SiteLogo site={site} height="1.2rem" />
-        </a>
+        <NavbarTitle site={site} />
         <div class="nav-actions">
-          {admin ? <ComposeLink /> : null}
+          {page.showCompose ? <ComposeLink /> : null}
           <ThemeToggle />
-          {configured && canSubscribe ? <Button href={urls.subscribe()}>Subscribe</Button> : null}
+          {page.navbarAction === 'subscribe' ? (
+            <Button href={urls.subscribe()}>Subscribe</Button>
+          ) : null}
+          {page.navbarAction === 'logout' ? <LogOutButton /> : null}
         </div>
       </div>
     </header>
+  )
+}
+
+// Branding refreshes just this link when the title or logo changes.
+export function NavbarTitle({ site }: { site: SiteConfig }): Html {
+  return (
+    <a id="navbar-title" href={urls.home()} class="navbar-title">
+      <SiteLogo site={site} height="1.2rem" />
+    </a>
   )
 }
 

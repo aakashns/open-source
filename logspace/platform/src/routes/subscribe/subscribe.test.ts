@@ -212,6 +212,16 @@ describe('subscribing', () => {
     }
   })
 
+  it('keeps Subscribe and Log out off the admin login page', async () => {
+    for (let path of ['/admin/login', '/admin/login/']) {
+      let html = await (await app.fetch(path, { headers: { Cookie: 'admin=1' } })).text()
+      let navbar = capture(html, /<header id="navbar"[^>]*>(.*?)<\/header>/)
+      expect(navbar).not.toContain('href="/subscribe"')
+      expect(navbar).not.toContain('action="/admin/logout"')
+      expect(navbar).not.toContain('aria-label="New Post"')
+    }
+  })
+
   it('asks for a name and an address, with Turnstile’s widget, kept out of caches and search', async () => {
     let response = await app.fetch('/subscribe')
     let html = await response.text()
