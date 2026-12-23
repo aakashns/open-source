@@ -128,7 +128,9 @@ describe('a new post', () => {
     expect(email.subject).toBe('Field notes')
     expect(email.text).toContain('Field notes\nThe end.\nPeak')
     expect(email.html).toContain('<img src="https://images.example/peak.jpg" alt="Peak"')
-    expect(email.html).toMatch(/<img [^>]*style="[^"]*max-width: 100%; height: auto"/)
+    expect(email.html).toMatch(
+      /<img [^>]*style="[^"]*max-width: 100%; height: auto; border-radius: 8px/,
+    )
     expect(email.html).toContain('<h1>Field <em>notes</em></h1><p>The <strong>end</strong>.</p>')
     let rss = await (await app.fetch('/rss.xml')).text()
     expect(email.html).toContain('href="https://example.com/posts/earlier"')

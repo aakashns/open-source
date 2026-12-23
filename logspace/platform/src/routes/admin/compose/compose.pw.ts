@@ -361,10 +361,9 @@ test('pasted Markdown keeps HTML inert in preview, post, feed and editor', async
     await expect(content).toContainText('</textarea> still writing')
     await expect(content.locator('script, [data-init]')).toHaveCount(0)
     await loadedImages(page, '.markdown img', 1)
-    await expect(content.getByRole('img', { name: 'Illustration' })).toHaveAttribute(
-      'src',
-      'https://images.example/picture.jpg',
-    )
+    const illustration = content.getByRole('img', { name: 'Illustration' })
+    await expect(illustration).toHaveAttribute('src', 'https://images.example/picture.jpg')
+    await expect(illustration).not.toHaveCSS('border-radius', '0px')
     await expect(content.locator('a')).toHaveCount(1)
     await expect(content.locator('a')).toHaveAttribute('href', 'https://example.org/')
   }

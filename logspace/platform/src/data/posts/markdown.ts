@@ -8,6 +8,10 @@ const options = {
   tasklists: false,
 }
 
+// Email clients may strip the stylesheet or lack support for custom properties.
+const IMAGE_STYLE =
+  'display: inline; max-width: 100%; height: auto; border-radius: 8px; border-radius: var(--radius-xl, 8px)'
+
 export function renderMarkdown(source: string, postUrl: string, headingOffset: 0 | 1 = 0): string {
   // Like captions, keep line breaks in the writing. Bun passes code newlines through
   // text(), but emits paragraph and list breaks directly between text runs.
@@ -42,8 +46,7 @@ export function renderMarkdown(source: string, postUrl: string, headingOffset: 0
           // Bun passes the alt text through text() already. Escape the remaining attribute delimiter.
           let alt = s.replaceAll('"', '&quot;').replaceAll('\n', ' ')
           let tooltip = title ? ` title="${escapeAttribute(title.replaceAll('\n', ' '))}"` : ''
-          // Keep large images inside the column even when email clients strip the stylesheet.
-          return `<img src="${escapeAttribute(url.href)}" alt="${alt}"${tooltip} style="display: inline; max-width: 100%; height: auto" referrerpolicy="no-referrer">`
+          return `<img src="${escapeAttribute(url.href)}" alt="${alt}"${tooltip} style="${IMAGE_STYLE}" referrerpolicy="no-referrer">`
         },
         table: (s) => `<table>${s}</table>`,
         thead: (s) => `<thead>${s}</thead>`,
