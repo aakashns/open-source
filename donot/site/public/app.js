@@ -1,6 +1,6 @@
-import { inspect, openVault, storageKey, writeVault } from "./vault.js?v=0.5.0";
-import { offerReminder } from "./reminders.js?v=0.5.0";
-import { actionFrom, active, dateFor, localDay, remove, streaks, toggle } from "./checklist.js?v=0.5.0";
+import { inspect, openVault, storageKey, writeVault } from "./vault.js?v=0.6.0";
+import { offerReminder } from "./reminders.js?v=0.6.0";
+import { actionFrom, active, dateFor, itemStats, localDay, remove, toggle } from "./checklist.js?v=0.6.0";
 
 const $ = selector => document.querySelector(selector);
 const pageSize = 14;
@@ -18,15 +18,22 @@ const intro = $("#intro");
 const gate = $("#gate");
 let started = false;
 
-// A phone keyboard can shrink the visual viewport without changing CSS media queries.
+// iOS can pan the visual viewport as well as shrink it for the keyboard.
+const viewport = window.visualViewport;
 function fitPasscode() {
-  gate.classList.toggle("compact", (window.visualViewport?.height ?? innerHeight) < 520);
+  if (gate.hidden) return;
+  const height = viewport?.height ?? innerHeight;
+  document.body.style.setProperty("--gate-height", height + "px");
+  document.body.style.setProperty("--gate-top", (viewport?.offsetTop ?? 0) + "px");
+  gate.classList.toggle("compact", height < 520);
 }
-(window.visualViewport ?? window).addEventListener("resize", fitPasscode);
-fitPasscode();
+(viewport ?? window).addEventListener("resize", fitPasscode);
+viewport?.addEventListener("scroll", fitPasscode);
 
 function focusPasscode() {
-  if (!document.hidden && !gate.hidden && !$("#enter").disabled) $("#code").focus();
+  if (document.hidden || gate.hidden || $("#enter").disabled) return;
+  fitPasscode();
+  $("#code").focus({ preventScroll: true });
 }
 
 $("#start").onclick = () => {
@@ -185,11 +192,13 @@ function setOutcome(row, outcome) {
   }
 }
 
-function updateStreaks(item, labels) {
-  for (const [day, length] of streaks(item, today - daysShown, today)) {
+function updateStats(item, labels) {
+  for (const { day, success, streak } of itemStats(item, today - daysShown, today)) {
     const label = labels.get(day);
-    const text = length ? length + "-day streak" : "";
-    if (label.textContent !== text) label.textContent = text;
+    const rateText = success === null ? "" : success + "% success";
+    const streakText = streak ? streak + "-day streak" : "";
+    if (label.rate.textContent !== rateText) label.rate.textContent = rateText;
+    if (label.streak.textContent !== streakText) label.streak.textContent = streakText;
   }
 }
 
@@ -202,11 +211,11 @@ async function record(id, day, outcome, row, count, labels) {
   if (!saved) return;
   if (!item || !active(item, day) || !row.isConnected) return render();
   setOutcome(row, item.outcomes[day]);
-  updateStreaks(item, labels);
+  updateStats(item, labels);
   updateCount(count, day, session.items.filter(entry => active(entry, day)));
 }
 
-function renderRows(container, day, count, streakLabels) {
+function renderRows(container, day, count, statLabels) {
   const list = session.items.filter(item => active(item, day));
   container.replaceChildren();
   updateCount(count, day, list);
@@ -219,8 +228,8 @@ function renderRows(container, day, count, streakLabels) {
     const action = row.querySelector(".action");
     action.querySelector("span").textContent = "Do not " + item.action;
     action.onclick = () => edit(item.id, day);
-    const labels = streakLabels.get(item.id);
-    labels.set(day, action.querySelector(".streak"));
+    const labels = statLabels.get(item.id);
+    labels.set(day, { rate: action.querySelector(".rate"), streak: action.querySelector(".streak") });
     setOutcome(row, item.outcomes[day]);
     for (const vote of row.querySelectorAll(".vote")) {
       const outcome = vote.dataset.outcome;
@@ -239,8 +248,8 @@ function render() {
   today = localDay();
   $("time").textContent = todayFormat.format(dateFor(today));
   $("time").dateTime = dateFor(today).toISOString().slice(0, 10);
-  const streakLabels = new Map(items.map(item => [item.id, new Map()]));
-  const hasItems = renderRows($("#rows"), today, $(".progress strong"), streakLabels) > 0;
+  const statLabels = new Map(items.map(item => [item.id, new Map()]));
+  const hasItems = renderRows($("#rows"), today, $(".progress strong"), statLabels) > 0;
   $("#welcome").hidden = hasItems;
   $("#legend").hidden = !hasItems;
   $("#today-list").classList.toggle("empty", !hasItems);
@@ -254,10 +263,10 @@ function render() {
     heading.append(pastFormat.format(dateFor(day)), count);
     const list = document.createElement("div");
     list.className = "list";
-    renderRows(list, day, count, streakLabels);
+    renderRows(list, day, count, statLabels);
     $("#days").append(heading, list);
   }
-  for (const item of items) updateStreaks(item, streakLabels.get(item.id));
+  for (const item of items) updateStats(item, statLabels.get(item.id));
   $("#more").hidden = today - daysShown <= start;
 }
 

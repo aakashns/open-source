@@ -17,18 +17,29 @@ export function active(item, day) {
   return item.start <= day && (item.end == null || day < item.end);
 }
 
-export function* streaks(item, since, today) {
+export function* itemStats(item, since, today) {
   const first = Math.max(item.start, since);
-  let count = 0;
-  // A streak can start before the oldest visible History row.
+  if (!active(item, first)) return;
+
+  // Include check-ins before the oldest visible History row.
+  let recorded = 0, avoided = 0, streak = 0;
+  for (const day in item.outcomes) {
+    if (day < item.start || day >= first) continue;
+    recorded++;
+    if (item.outcomes[day] === "avoided") avoided++;
+  }
   for (let day = first - 1; day >= item.start && item.outcomes[day] === "avoided"; day--) {
-    count++;
+    streak++;
   }
   for (let day = first; day <= today && active(item, day); day++) {
     const outcome = item.outcomes[day];
-    if (outcome === "avoided") count++;
-    else if (day !== today || outcome) count = 0;
-    yield [day, count];
+    if (outcome) recorded++;
+    if (outcome === "avoided") {
+      avoided++;
+      streak++;
+    } else if (day !== today || outcome) streak = 0;
+    const success = recorded ? Math.round(100 * avoided / recorded) : null;
+    yield { day, success, streak };
   }
 }
 
