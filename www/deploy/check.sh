@@ -20,9 +20,10 @@ check_file() {
 }
 
 check_file aak.sh / www/site/public/index.html
-for project in collager deaddict donot mailmenu modeltrack rembox screentimer writui; do
+for project in collager deaddict donot mailmenu modeltrack murmur rembox screentimer writui; do
   check_file "$project.aak.sh" / "$project/site/public/index.html"
 done
+check_file murmur.aak.sh /privacy/ murmur/site/public/privacy/index.html
 check_file donot.aak.sh /version.txt donot/site/public/version.txt
 check_file donot.aak.sh /sw.js donot/site/public/sw.js
 check_file donot.aak.sh /app.webmanifest donot/site/public/app.webmanifest

@@ -85,6 +85,12 @@ http://modeltrack.aak.sh {
 	header Referrer-Policy strict-origin-when-cross-origin
 }
 
+http://murmur.aak.sh {
+	import static murmur
+	header Referrer-Policy no-referrer
+	header Content-Security-Policy "default-src 'self'; frame-ancestors 'none'; object-src 'none'; base-uri 'none'; form-action 'none'"
+}
+
 http://rembox.aak.sh {
 	import static rembox
 	header Referrer-Policy strict-origin-when-cross-origin
