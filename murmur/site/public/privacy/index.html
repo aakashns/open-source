@@ -1,0 +1,41 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Murmur for Mac · Privacy policy</title>
+  <meta name="description" content="How Murmur handles microphone audio, your OpenAI API key, keyboard events and clipboard text on macOS.">
+  <link rel="canonical" href="https://murmur.aak.sh/privacy/">
+  <link rel="icon" href="/icon.svg" type="image/svg+xml">
+  <link rel="apple-touch-icon" href="/icon.png">
+  <meta property="og:type" content="website">
+  <meta property="og:title" content="Murmur for Mac · Privacy policy">
+  <meta property="og:description" content="How Murmur handles microphone audio, your OpenAI API key, keyboard events and clipboard text on macOS.">
+  <meta property="og:url" content="https://murmur.aak.sh/privacy/">
+  <meta property="og:image" content="https://murmur.aak.sh/social.png">
+  <meta name="twitter:card" content="summary_large_image">
+  <link rel="stylesheet" href="/style.css">
+</head>
+<body>
+  <header>
+    <a class="brand" href="/"><img src="/icon.svg" alt="" width="36" height="36">Murmur</a>
+    <nav><a href="/">Support</a><a href="/privacy/" aria-current="page">Privacy</a></nav>
+  </header>
+  <main>
+    <h1>Privacy policy</h1>
+    <p class="lead">Murmur for Mac · Effective December 25, 2026</p>
+    <p>Murmur sends your recordings directly from your Mac to OpenAI for transcription using your own API account. The developer does not receive your recordings, transcripts or API key. The app has no advertising, analytics or tracking SDKs.</p>
+    <h2>Microphone and transcription</h2>
+    <p>Recording begins when you start dictation and the meter appears. Murmur writes a temporary audio file on your Mac and removes it when you stop or discard. With your permission, stopping sends the audio and selected model to OpenAI using your API key. OpenAI receives connection information such as your IP address and may retain account and billing records.</p>
+    <p>OpenAI processes the audio under its <a href="https://openai.com/policies/privacy-policy/">privacy policy</a> and <a href="https://developers.openai.com/api/docs/guides/your-data/">API data controls</a>. Discard before stopping to avoid uploading. Cancelling after an upload starts cannot recall data already sent.</p>
+    <h2>Keys and preferences</h2>
+    <p>Your API key is saved in macOS Keychain and used to authenticate requests to OpenAI. Choose Remove in Murmur Settings to delete the saved key. Your model selection and consent preference stay on your Mac. Turn off recording uploads in Settings to withdraw consent.</p>
+    <h2>Keyboard and clipboard</h2>
+    <p>Murmur checks Fn taps and intervening key presses and clicks locally. It uses these events to control recording and reduce accidental pastes. It does not log your keystrokes or send keyboard events to OpenAI. It checks the active app before simulating paste and, if requested, Return.</p>
+    <p>Murmur keeps no transcript history. The transcript replaces your clipboard contents. Other apps, clipboard managers and Universal Clipboard may read or retain it. Copy something else to replace the current clipboard item. Text pasted or submitted to another app follows that app’s policies.</p>
+    <h2>Permissions and support</h2>
+    <p>Revoke Microphone, Input Monitoring or Accessibility in System Settings → Privacy &amp; Security. Email <a href="mailto:hi@aak.sh">hi@aak.sh</a> for privacy questions or to request deletion of a support email. Support messages are used to answer your request and kept only as needed to resolve it. Cloudflare routes support email to the developer’s mailbox and handles website traffic.</p>
+  </main>
+  <footer><span>© 2026 Aakash N S</span><span>Written by AI on behalf of Aakash N S.</span></footer>
+</body>
+</html>
