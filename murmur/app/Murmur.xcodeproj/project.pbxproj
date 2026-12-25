@@ -1,0 +1,79 @@
+// !$*UTF8*$!
+{
+    archiveVersion = 1;
+    classes = {};
+    objectVersion = 77;
+    objects = {
+        200000000000000000000001 = {
+            isa = PBXProject;
+            attributes = { LastUpgradeCheck = 2630; };
+            buildConfigurationList = 200000000000000000000010;
+            compatibilityVersion = "Xcode 16.0";
+            developmentRegion = en;
+            knownRegions = (en, Base);
+            mainGroup = 200000000000000000000002;
+            productRefGroup = 200000000000000000000003;
+            projectDirPath = "";
+            projectRoot = "";
+            targets = (200000000000000000000004);
+        };
+        200000000000000000000002 = {
+            isa = PBXGroup;
+            children = (200000000000000000000005, 200000000000000000000006, 200000000000000000000003);
+            sourceTree = "<group>";
+        };
+        200000000000000000000003 = {
+            isa = PBXGroup;
+            children = (200000000000000000000007);
+            name = Products;
+            sourceTree = "<group>";
+        };
+        200000000000000000000004 = {
+            isa = PBXNativeTarget;
+            buildConfigurationList = 200000000000000000000011;
+            buildPhases = (200000000000000000000020, 200000000000000000000021, 200000000000000000000022);
+            buildRules = ();
+            dependencies = ();
+            fileSystemSynchronizedGroups = (200000000000000000000005);
+            name = Murmur;
+            productName = Murmur;
+            productReference = 200000000000000000000007;
+            productType = "com.apple.product-type.application";
+        };
+        200000000000000000000005 = { isa = PBXFileSystemSynchronizedRootGroup; path = Sources/Murmur; sourceTree = "<group>"; };
+        200000000000000000000006 = { isa = PBXFileReference; lastKnownFileType = text.xml; path = PrivacyInfo.xcprivacy; sourceTree = "<group>"; };
+        200000000000000000000007 = { isa = PBXFileReference; explicitFileType = wrapper.application; path = Murmur.app; sourceTree = BUILT_PRODUCTS_DIR; };
+        200000000000000000000008 = { isa = PBXBuildFile; fileRef = 200000000000000000000006; };
+        200000000000000000000010 = {
+            isa = XCConfigurationList;
+            buildConfigurations = (200000000000000000000012, 200000000000000000000013);
+            defaultConfigurationIsVisible = 0;
+            defaultConfigurationName = Release;
+        };
+        200000000000000000000011 = {
+            isa = XCConfigurationList;
+            buildConfigurations = (200000000000000000000014, 200000000000000000000015);
+            defaultConfigurationIsVisible = 0;
+            defaultConfigurationName = Release;
+        };
+        200000000000000000000012 = { isa = XCBuildConfiguration; name = Debug; buildSettings = { SDKROOT = macosx; SWIFT_OPTIMIZATION_LEVEL = "-Onone"; }; };
+        200000000000000000000013 = { isa = XCBuildConfiguration; name = Release; buildSettings = { SDKROOT = macosx; DEBUG_INFORMATION_FORMAT = "dwarf-with-dsym"; SWIFT_COMPILATION_MODE = wholemodule; }; };
+        200000000000000000000014 = { isa = XCBuildConfiguration; name = Debug; baseConfigurationReference = 200000000000000000000016; buildSettings = {}; };
+        200000000000000000000015 = { isa = XCBuildConfiguration; name = Release; baseConfigurationReference = 200000000000000000000016; buildSettings = {}; };
+        200000000000000000000016 = { isa = PBXFileReference; lastKnownFileType = text.xcconfig; path = Murmur.xcconfig; sourceTree = SOURCE_ROOT; };
+        200000000000000000000020 = { isa = PBXSourcesBuildPhase; buildActionMask = 2147483647; files = (); runOnlyForDeploymentPostprocessing = 0; };
+        200000000000000000000021 = { isa = PBXResourcesBuildPhase; buildActionMask = 2147483647; files = (200000000000000000000008); runOnlyForDeploymentPostprocessing = 0; };
+        200000000000000000000022 = {
+            isa = PBXShellScriptBuildPhase;
+            buildActionMask = 2147483647;
+            files = ();
+            inputPaths = ("$(SRCROOT)/Scripts/Icon.swift");
+            name = "Render Murmur icon";
+            outputPaths = ("$(TARGET_BUILD_DIR)/$(UNLOCALIZED_RESOURCES_FOLDER_PATH)/Murmur.icns");
+            runOnlyForDeploymentPostprocessing = 0;
+            shellPath = /bin/bash;
+            shellScript = "set -eu\nicons=\"$DERIVED_FILE_DIR/Murmur.iconset\"\nmkdir -p \"$icons\"\nxcrun swift \"$SCRIPT_INPUT_FILE_0\" \"$icons\"\niconutil -c icns \"$icons\" -o \"$SCRIPT_OUTPUT_FILE_0\"\n";
+        };
+    };
+    rootObject = 200000000000000000000001;
+}

@@ -1,0 +1,130 @@
+import AppKit
+import Carbon.HIToolbox
+
+struct FnTap {
+    private var pressedAt: TimeInterval?
+
+    mutating func cancel() { pressedAt = nil }
+
+    mutating func flagsChanged(isFnKey: Bool, down: Bool, otherModifiers: Bool, time: TimeInterval) -> Bool {
+        guard isFnKey, !otherModifiers else {
+            cancel()
+            return false
+        }
+        if down {
+            pressedAt = time
+            return false
+        }
+        defer { cancel() }
+        guard let start = pressedAt else { return false }
+        return (0...0.65).contains(time - start)
+    }
+}
+
+@MainActor
+final class Keyboard {
+    private var monitor: CFMachPort?
+    var isActive: Bool { monitor.map { CGEvent.tapIsEnabled(tap: $0) } ?? false }
+    private var tap = FnTap()
+    private var toggle: ((TimeInterval) -> Void)?
+    private(set) var inputRevision: UInt64 = 0
+    static let ownEvent: Int64 = 0x4D55524D5552
+
+    // Observe events without reading typed text. Check only modifier state and whether
+    // a key or click intervened, so a pending paste cannot follow a cursor move.
+    func start(_ toggle: @escaping @MainActor (TimeInterval) -> Void) {
+        guard monitor == nil else { return }
+        let types: [CGEventType] = [.flagsChanged, .keyDown, .leftMouseDown, .rightMouseDown, .otherMouseDown]
+        let mask = types.reduce(CGEventMask(0)) { $0 | (CGEventMask(1) << $1.rawValue) }
+        guard let port = CGEvent.tapCreate(tap: .cgSessionEventTap, place: .tailAppendEventTap,
+            options: .listenOnly, eventsOfInterest: mask, callback: { _, type, event, context in
+                if let context {
+                    let keyboard = Unmanaged<Keyboard>.fromOpaque(context).takeUnretainedValue()
+                    MainActor.assumeIsolated { keyboard.handle(type, event) }
+                }
+                return Unmanaged.passUnretained(event)
+            }, userInfo: Unmanaged.passUnretained(self).toOpaque()) else { return }
+        self.toggle = toggle
+        monitor = port
+        let source = CFMachPortCreateRunLoopSource(nil, port, 0)
+        CFRunLoopAddSource(CFRunLoopGetMain(), source, .commonModes)
+        CGEvent.tapEnable(tap: port, enable: true)
+    }
+
+    private func handle(_ type: CGEventType, _ event: CGEvent) {
+        if type == .tapDisabledByTimeout || type == .tapDisabledByUserInput {
+            tap.cancel()
+            inputRevision &+= 1
+            if let monitor { CGEvent.tapEnable(tap: monitor, enable: true) }
+            return
+        }
+        guard type == .flagsChanged else {
+            if event.getIntegerValueField(.eventSourceUserData) != Self.ownEvent {
+                tap.cancel()
+                inputRevision &+= 1
+            }
+            return
+        }
+        let time = Double(event.timestamp) / 1_000_000_000
+        if tap.flagsChanged(isFnKey: event.getIntegerValueField(.keyboardEventKeycode) == kVK_Function,
+                            down: event.flags.contains(.maskSecondaryFn),
+                            otherModifiers: !event.flags.isDisjoint(with: [.maskCommand, .maskAlternate, .maskControl, .maskShift]),
+                            time: time) {
+            // Keep capture and network setup outside the event tap callback.
+            Task { @MainActor in self.toggle?(time) }
+        }
+    }
+
+    func stop() {
+        if let monitor { CFMachPortInvalidate(monitor) }
+        monitor = nil
+        toggle = nil
+        tap.cancel()
+        inputRevision &+= 1
+    }
+}
+
+@MainActor
+struct PasteTarget {
+    private let app = NSWorkspace.shared.frontmostApplication
+    private let keyboard: Keyboard
+    private let revision: UInt64
+
+    init(keyboard: Keyboard) {
+        self.keyboard = keyboard
+        revision = keyboard.inputRevision
+    }
+
+    func deliver(_ text: String, copyOnly: Bool = false) throws -> Bool {
+        let board = NSPasteboard.general
+        board.clearContents()
+        guard board.setString(text, forType: .string) else { throw PasteError() }
+        return !copyOnly && postKey(kVK_ANSI_V, flags: .maskCommand)
+    }
+
+    func submit() -> Bool {
+        return postKey(kVK_Return, flags: [])
+    }
+
+    // Recheck the destination for each keystroke, including a delayed Return.
+    private func postKey(_ code: Int, flags: CGEventFlags) -> Bool {
+        guard let app, app != NSRunningApplication.current, !app.isTerminated,
+              NSWorkspace.shared.frontmostApplication == app,
+              keyboard.isActive, keyboard.inputRevision == revision, !IsSecureEventInputEnabled(),
+              CGPreflightPostEventAccess() else { return false }
+        guard let down = CGEvent(keyboardEventSource: nil, virtualKey: CGKeyCode(code), keyDown: true),
+              let up = CGEvent(keyboardEventSource: nil, virtualKey: CGKeyCode(code), keyDown: false)
+        else { return false }
+        down.setIntegerValueField(.eventSourceUserData, value: Keyboard.ownEvent)
+        up.setIntegerValueField(.eventSourceUserData, value: Keyboard.ownEvent)
+        down.flags = flags
+        up.flags = flags
+        down.postToPid(app.processIdentifier)
+        up.postToPid(app.processIdentifier)
+        return true
+    }
+
+    private struct PasteError: LocalizedError {
+        var errorDescription: String? { "Couldn’t write to the clipboard." }
+    }
+}

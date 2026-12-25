@@ -1,0 +1,44 @@
+# Murmur
+
+A macOS 14+ menu bar app for tap-to-toggle dictation. Tap **Fn**, speak, then tap **Fn** again. The bottom-center bubble shows live microphone levels in a compact, stationary meter. Murmur sends the recording to OpenAI, copies the result, and presses ⌘V in the destination app. The meter displays elapsed time. At ten minutes recording stops automatically and the result is copied without pasting or submitting. A single stop tap pastes immediately when transcription finishes.
+
+To **paste and submit**, tap Fn twice when you finish speaking. The second tap must land within two seconds of the stop tap. If transcription is still running, the bubble shows “Submit queued” and Murmur waits until after the paste to press Return once. If the text is already pasted, the second tap presses Return. The destination app decides what Return does, which may be inserting a newline.
+
+## First run
+
+1. If macOS also responds to Fn, choose **Do Nothing** for the Fn/Globe action under System Settings → Keyboard.
+2. Open Murmur. Save your OpenAI API key in Settings, choose a model and opt in to sending recordings to OpenAI. The default is [gpt-transcribe](https://developers.openai.com/api/docs/guides/speech-to-text). OpenAI lists the other models as legacy.
+3. Allow Microphone for recording, Input Monitoring for the global Fn shortcut and Accessibility for paste and Return. Reopen the app if macOS requests it.
+4. Close Settings and click a text field. Tap Fn twice around a short phrase. The waveform menu bar icon also offers recording, discard, and settings controls.
+
+Fn combinations and holds longer than 650 ms are ignored. If the frontmost app changes, secure input is active, or a key or mouse click intervenes, Murmur leaves the result on the clipboard for manual paste. The sandbox prevents direct inspection of another app’s text field. Programmatic focus changes within an app can go undetected. macOS cannot confirm whether a paste was accepted.
+
+## Data and limits
+
+- The key lives in the macOS login Keychain. The model and consent preferences are saved in user defaults.
+- Recording uses a temporary, private M4A file. Murmur removes the file on stop or discard. Discard before stopping to avoid uploading. Cancelling an in-flight request cannot retract audio already sent.
+- The [OpenAI transcription endpoint](https://developers.openai.com/api/reference/resources/audio/subresources/transcriptions/methods/create/) uses your API account. Keep recordings below 25 MB. There is no local history or recovery after a failed upload.
+- Successful transcription replaces the system clipboard. Clipboard managers and Universal Clipboard may retain or share its contents.
+
+## Development
+
+With Xcode and Swift 6 installed, run these commands from this folder.
+
+```sh
+swift test
+./build.sh
+open .build/Murmur.xcarchive/Products/Applications/Murmur.app
+```
+
+The same sandboxed target produces the local app and the App Store archive. By default the build is ad hoc signed. To use automatic signing, sign in to Xcode and run `DEVELOPMENT_TEAM=YOUR_TEAM_ID ./build.sh`. For a fork, use your own bundle ID in Murmur.xcconfig and Info.plist and change the Keychain service in Keychain.swift. Quit any running copy before replacing it. Set a new CFBundleVersion in Info.plist for each upload. To export a signed package without uploading, run this command.
+
+```sh
+xcodebuild -exportArchive -archivePath .build/Murmur.xcarchive -exportOptionsPlist ExportOptions.plist -exportPath .build/Store -allowProvisioningUpdates
+```
+
+For a local visual check with synthetic input, run the following in a desktop session after building. It briefly shows the bubble states and saves a recording preview to `.build/bubble.png`.
+
+```sh
+swiftc -swift-version 6 Sources/Murmur/Bubble.swift Scripts/BubbleCheck.swift -o .build/BubbleCheck
+.build/BubbleCheck
+```
