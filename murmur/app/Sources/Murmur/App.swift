@@ -235,19 +235,18 @@ final class App: NSObject, NSApplicationDelegate, NSWindowDelegate {
                 do {
                     let text = try await Transcription.send(audio: audio, key: key, model: model)
                     guard !Task.isCancelled else { return }
-                    if try target.deliver(text, copyOnly: copyOnly) {
+                    if let reason = try target.deliver(text, copyOnly: copyOnly) {
+                        submission = nil
+                        bubble.show(.notice("\(reason.rawValue). Copied · ⌘V to paste"))
+                    } else {
                         bubble.show(.idle)
                         // Give the destination time to process ⌘V before sending Return.
                         try await Task.sleep(for: .milliseconds(180))
                         submission?.didPaste { [weak self] in
-                            if !target.submit() {
-                                self?.bubble.show(.notice("Couldn’t submit. Check the original field."))
+                            if let reason = target.submit() {
+                                self?.bubble.show(.notice("\(reason.rawValue). Return skipped."))
                             }
                         }
-                    } else {
-                        submission = nil
-                        bubble.show(.notice(copyOnly ? "10-minute limit reached. Transcript copied."
-                                                     : "Transcript copied. Press ⌘V to paste."))
                     }
                 } catch {
                     guard !Task.isCancelled else { return }

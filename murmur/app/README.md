@@ -6,6 +6,23 @@ To **paste and submit**, tap Fn twice when you finish speaking. The second tap m
 
 Press **Esc** during recording to discard the audio, or during transcription to cancel the request and any queued Return. Murmur observes Escape without intercepting it. The frontmost app can respond to the same key. Cancellation cannot recall audio already sent or undo text already pasted.
 
+## Install from source
+
+On macOS 14 or later, install Xcode with the Swift 6 toolchain and open it once to finish setup. Quit any running copy of Murmur. In Terminal, run the following commands from a directory where you want to keep the source.
+
+```sh
+git clone --depth 1 --filter=blob:none --sparse https://github.com/aakashns/open-source.git murmur-source
+cd murmur-source
+git sparse-checkout set murmur/app
+cd murmur/app
+./build.sh
+mkdir -p ~/Applications
+ditto .build/Murmur.xcarchive/Products/Applications/Murmur.app ~/Applications/Murmur.app
+open ~/Applications/Murmur.app
+```
+
+The local build is ad hoc signed. macOS may ask for permissions again after you rebuild. The first run requires an OpenAI API key and an internet connection.
+
 ## First run
 
 1. If macOS also responds to Fn, choose **Do Nothing** for the Fn/Globe action under System Settings → Keyboard.

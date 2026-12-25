@@ -38,7 +38,9 @@ strong{color:white;font-weight:550}
 .actions button:hover{background:white}
 .actions button span{font-size:.74em;margin-right:3px}
 #store img{display:block}
-#coming{color:#ddd;text-decoration:none;font-size:.88rem;letter-spacing:-.01em}
+#coming{color:#fff;text-decoration:none;font-size:.9rem;font-weight:550;letter-spacing:-.01em}
+footer a{color:inherit;text-decoration:none}
+footer a:hover{text-decoration:underline}
 #coming:hover{text-decoration:underline}
 [hidden]{display:none!important}
 .scene{position:relative;isolation:isolate;overflow:hidden;display:grid;place-items:center;padding:48px 22px 86px;background:radial-gradient(ellipse at 23% 120%,#9b9b9b,transparent 57%),radial-gradient(ellipse at 88% -20%,#858585,transparent 64%),#212121;border-radius:26px}
