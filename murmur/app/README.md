@@ -7,9 +7,9 @@ To **paste and submit**, tap Fn twice when you finish speaking. The second tap m
 ## First run
 
 1. If macOS also responds to Fn, choose **Do Nothing** for the Fn/Globe action under System Settings → Keyboard.
-2. Open Murmur. Save your OpenAI API key in Settings, choose a model and opt in to sending recordings to OpenAI. The default is [gpt-transcribe](https://developers.openai.com/api/docs/guides/speech-to-text). OpenAI lists the other models as legacy.
+2. Click the menu bar waveform to open Murmur. Choose **Set up OpenAI**, enter your OpenAI API key, allow transcription and save. Choose a model in the panel. The default is [gpt-transcribe](https://developers.openai.com/api/docs/guides/speech-to-text). OpenAI lists the other models as legacy.
 3. Allow Microphone for recording, Input Monitoring for the global Fn shortcut and Accessibility for paste and Return. Reopen the app if macOS requests it.
-4. Close Settings and click a text field. Tap Fn twice around a short phrase. The waveform menu bar icon also offers recording, discard, and settings controls.
+4. Close the panel and click a text field. Tap Fn twice around a short phrase. The same panel offers recording, discard, model and permission controls. Use **OpenAI → Manage** to change your API key or withdraw consent.
 
 Fn combinations and holds longer than 650 ms are ignored. If the frontmost app changes, secure input is active, or a key or mouse click intervenes, Murmur leaves the result on the clipboard for manual paste. The sandbox prevents direct inspection of another app’s text field. Programmatic focus changes within an app can go undetected. macOS cannot confirm whether a paste was accepted.
 
@@ -39,6 +39,6 @@ xcodebuild -exportArchive -archivePath .build/Murmur.xcarchive -exportOptionsPli
 For a local visual check with synthetic input, run the following in a desktop session after building. It briefly shows the bubble states and saves a recording preview to `.build/bubble.png`.
 
 ```sh
-swiftc -swift-version 6 Sources/Murmur/Bubble.swift Scripts/BubbleCheck.swift -o .build/BubbleCheck
+swiftc -swift-version 6 Sources/Murmur/Waveform.swift Sources/Murmur/Bubble.swift Scripts/BubbleCheck.swift -o .build/BubbleCheck
 .build/BubbleCheck
 ```

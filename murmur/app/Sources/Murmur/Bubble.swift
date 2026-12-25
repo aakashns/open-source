@@ -3,12 +3,14 @@ import SwiftUI
 /// Each bar follows the live microphone level with its own gain and response time.
 /// Nothing moves sideways, and the slower release smooths pauses between syllables.
 struct VoiceMeter {
-    private static let gains = [0.28, 0.68, 0.48, 1.0, 0.58, 0.78, 0.29]
-    private(set) var bars = Array(repeating: 0.0, count: gains.count)
+    private(set) var bars = Array(repeating: 0.0, count: Waveform.peaks.count)
+    var heights: [Double] {
+        zip(bars, Waveform.peaks).map { Waveform.minimum + $0 * ($1 - Waveform.minimum) }
+    }
 
     mutating func sample(_ level: Double) {
         for i in bars.indices {
-            let target = min(1, max(0, level * 1.35)) * Self.gains[i]
+            let target = min(1, max(0, level * 1.35))
             let response = (target > bars[i] ? 0.32 : 0.15) * (i.isMultiple(of: 2) ? 1 : 0.65)
             bars[i] += (target - bars[i]) * response
         }
@@ -77,14 +79,15 @@ struct BubbleView: View {
         HStack(spacing: bubble.phase == .recording ? 8 : 12) {
             switch bubble.phase {
             case .recording:
-                HStack(spacing: 2) {
-                    ForEach(bubble.meter.bars.indices, id: \.self) { i in
+                let heights = bubble.meter.heights
+                HStack(spacing: Waveform.gap) {
+                    ForEach(heights.indices, id: \.self) { i in
                         Capsule()
                             .fill(Color.white)
-                            .frame(width: 2.25, height: 3 + 19 * bubble.meter.bars[i])
+                            .frame(width: Waveform.barWidth, height: heights[i])
                     }
                 }
-                .frame(height: 22)
+                .frame(height: Waveform.height)
                 .animation(.linear(duration: 0.034), value: bubble.meter.bars)
                 .accessibilityElement(children: .ignore)
                 .accessibilityLabel("Recording")

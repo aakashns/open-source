@@ -8,11 +8,19 @@ final class Setup {
     var microphone = AVCaptureDevice.authorizationStatus(for: .audio)
     var listening = CGPreflightListenEventAccess()
     var accessibility = CGPreflightPostEventAccess()
-    var allowOpenAI = UserDefaults.standard.bool(forKey: "allowOpenAI") {
+    var allowOpenAI: Bool {
         didSet { UserDefaults.standard.set(allowOpenAI, forKey: "allowOpenAI") }
     }
 
-    var ready: Bool { hasKey && allowOpenAI && microphone == .authorized && listening && accessibility }
+    init(allowOpenAI: Bool = UserDefaults.standard.bool(forKey: "allowOpenAI")) {
+        self.allowOpenAI = allowOpenAI
+    }
+
+    enum Activity { case idle, recording, transcribing }
+    var activity: Activity = .idle
+    var connected: Bool { hasKey && allowOpenAI }
+    var permissionsGranted: Bool { microphone == .authorized && listening && accessibility }
+    var ready: Bool { connected && permissionsGranted }
 
     func checkKey() {
         do {
@@ -57,99 +65,268 @@ final class Setup {
     }
 }
 
-struct SettingsView: View {
-    @Bindable var setup: Setup
-    @State private var key = ""
+private let support = URL(string: "https://murmur.aak.sh/#support")!
+private let privacy = URL(string: "https://murmur.aak.sh/privacy/")!
+
+private struct PrimaryButton: ButtonStyle {
+    func makeBody(configuration: Configuration) -> some View {
+        configuration.label
+            .font(.system(size: 14, weight: .semibold))
+            .foregroundStyle(.black)
+            .padding(.horizontal, 16)
+            .frame(height: 40)
+            .background(.white.opacity(configuration.isPressed ? 0.72 : 1), in: Capsule())
+    }
+}
+
+struct ControlPanel: View {
+    let setup: Setup
+    let toggle: () -> Void
+    let discard: () -> Void
+    let configure: () -> Void
+    let quit: () -> Void
     @AppStorage(Model.preference) private var model = Model.transcribe
+    @State private var showPermissions = false
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 20) {
-            HStack(spacing: 12) {
-                Image(nsImage: NSApp.applicationIconImage).resizable().frame(width: 56, height: 56)
-                VStack(alignment: .leading, spacing: 4) {
-                    Text("Murmur").font(.title.bold())
-                    Text("Tap Fn to start. Tap once to paste or twice within two seconds to paste and press Return.")
-                        .foregroundStyle(.secondary)
-                }
+        VStack(spacing: 16) {
+            HStack(spacing: 9) {
+                Image(nsImage: NSApp.applicationIconImage).resizable().frame(width: 38, height: 38)
+                Text("Murmur").font(.system(size: 21, weight: .semibold)).tracking(-0.7)
+                Spacer()
+                Text(status).font(.system(size: 12, weight: .medium)).foregroundStyle(.secondary)
             }
-            VStack(alignment: .leading, spacing: 10) {
+            if setup.activity == .transcribing {
+                HStack {
+                    ProgressView().controlSize(.small)
+                    Text("Transcribing…")
+                    Spacer()
+                    Button("Cancel", action: discard)
+                }.frame(height: 40)
+            } else if setup.activity == .recording || setup.ready {
+                Button(action: toggle) {
+                    HStack {
+                        Image(systemName: setup.activity == .recording ? "stop.fill" : "mic.fill")
+                        Text(setup.activity == .recording ? "Stop and transcribe" : "Start dictation")
+                        Spacer()
+                        keycap(inverted: true)
+                    }
+                }.buttonStyle(PrimaryButton())
+                if setup.activity == .recording {
+                    Button("Discard recording", action: discard)
+                } else {
+                    VStack(spacing: 9) {
+                        shortcut("Stop and paste", count: 1)
+                        shortcut("Paste and press Return", count: 2)
+                    }
+                }
+            } else if !setup.connected {
+                Button(action: configure) {
+                    HStack(spacing: 12) {
+                        VStack(alignment: .leading, spacing: 6) {
+                            Text("Set up OpenAI").font(.system(size: 25, weight: .semibold)).tracking(-0.8)
+                            Text(setup.hasKey ? "Allow transcription to start dictating." : "Add your API key to start dictating.")
+                                .font(.system(size: 13)).foregroundStyle(.black.opacity(0.72))
+                        }
+                        Spacer()
+                        Image(systemName: "arrow.right.circle.fill").font(.system(size: 26))
+                    }
+                    .foregroundStyle(.black).padding(16).background(.white, in: RoundedRectangle(cornerRadius: 17))
+                }
+            } else {
+                Text("Allow the permissions below to start dictating.")
+                    .frame(maxWidth: .infinity, alignment: .leading)
+            }
+
+            VStack(spacing: 0) {
+                if setup.connected {
+                    Button(action: configure) {
+                        row("OpenAI", icon: "key") {
+                            Text("Manage").foregroundStyle(.secondary)
+                            Image(systemName: "chevron.right").font(.caption).foregroundStyle(.secondary)
+                        }
+                    }
+                    Divider()
+                }
+                row("Model", icon: "slider.horizontal.3") {
+                    Menu {
+                        Picker("Transcription model", selection: $model) {
+                            ForEach(Model.allCases, id: \.self) { option in
+                                Text(option.rawValue + (option == .transcribe ? "" : " (legacy)")).tag(option)
+                            }
+                        }.pickerStyle(.inline)
+                    } label: {
+                        HStack(spacing: 5) {
+                            Text(model.rawValue).lineLimit(1)
+                            Image(systemName: "chevron.up.chevron.down").font(.caption)
+                        }.foregroundStyle(.secondary)
+                    }.menuStyle(.borderlessButton).menuIndicator(.hidden).fixedSize()
+                }
+            }.disabled(setup.activity != .idle).grouped()
+
+            VStack(spacing: 0) {
+                if setup.permissionsGranted {
+                    Button { showPermissions.toggle() } label: {
+                        row("Permissions", icon: "lock") {
+                            Text("All allowed").foregroundStyle(.secondary)
+                            Image(systemName: showPermissions ? "chevron.up" : "chevron.down")
+                                .font(.caption).foregroundStyle(.secondary)
+                        }
+                    }
+                }
+                if !setup.permissionsGranted || showPermissions {
+                    if setup.permissionsGranted { Divider() }
+                    permission("Microphone", "mic", "Record your voice", setup.microphone == .authorized,
+                               setup.microphone == .notDetermined ? "Allow" : "Settings", setup.requestMicrophone)
+                    Divider()
+                    permission("Input Monitoring", "keyboard", "Detect Fn taps", setup.listening, "Allow", setup.requestListening)
+                    Divider()
+                    permission("Accessibility", "text.cursor", "Paste and press Return", setup.accessibility, "Allow", setup.requestAccessibility)
+                }
+            }.grouped()
+            HStack(spacing: 18) {
+                Link("Support", destination: support)
+                Link("Privacy", destination: privacy)
+                Spacer()
+                Button("Quit Murmur", action: quit)
+            }.font(.system(size: 12, weight: .medium)).foregroundStyle(.secondary)
+        }
+        .buttonStyle(.plain).tint(.white)
+        .padding(20).frame(width: 358).fixedSize(horizontal: false, vertical: true)
+        .background(Color(white: 0.063)).environment(\.colorScheme, .dark)
+    }
+
+    private var status: String {
+        switch setup.activity {
+        case .idle: setup.ready ? "Ready" : "Setup needed"
+        case .recording: "Recording"
+        case .transcribing: "Working"
+        }
+    }
+
+    private func keycap(inverted: Bool = false) -> some View {
+        Text("Fn").font(.system(size: 11, weight: .semibold)).frame(width: 28, height: 21)
+            .background((inverted ? Color.black : .white).opacity(0.09), in: RoundedRectangle(cornerRadius: 5))
+            .overlay(RoundedRectangle(cornerRadius: 5).strokeBorder(.primary.opacity(0.13)))
+    }
+
+    private func shortcut(_ title: String, count: Int) -> some View {
+        HStack(spacing: 5) {
+            Text(title).foregroundStyle(.secondary)
+            Spacer()
+            ForEach(0..<count, id: \.self) { _ in keycap() }
+        }.padding(.horizontal, 6)
+            .help(count == 2 ? "Tap twice within two seconds when you finish speaking." : "Tap once when you finish speaking.")
+    }
+
+    private func row(_ name: String, icon: String, @ViewBuilder detail: () -> some View) -> some View {
+        HStack(spacing: 8) {
+            Image(systemName: icon).frame(width: 17).foregroundStyle(.secondary)
+            Text(name).fontWeight(.medium)
+            Spacer(minLength: 4)
+            detail()
+        }.frame(height: 43).contentShape(Rectangle())
+    }
+
+    private func permission(_ title: String, _ icon: String, _ usage: String, _ granted: Bool,
+                            _ actionName: String, _ action: @escaping () -> Void) -> some View {
+        HStack(spacing: 9) {
+            Image(systemName: icon).frame(width: 17).foregroundStyle(.secondary)
+            VStack(alignment: .leading, spacing: 2) {
+                Text(title).fontWeight(.medium)
+                Text(usage).font(.system(size: 11)).foregroundStyle(.secondary)
+            }
+            Spacer()
+            if granted {
+                Image(systemName: "checkmark.circle.fill").accessibilityLabel("Allowed")
+            } else {
+                Button(action: action) {
+                    Text(actionName).font(.system(size: 12, weight: .medium))
+                        .padding(.horizontal, 12).padding(.vertical, 6).background(.white.opacity(0.12), in: Capsule())
+                }.accessibilityLabel("Allow " + title)
+            }
+        }.frame(height: 52)
+    }
+}
+
+private extension View {
+    func grouped() -> some View {
+        padding(.horizontal, 13)
+            .background(.white.opacity(0.055), in: RoundedRectangle(cornerRadius: 14))
+            .overlay(RoundedRectangle(cornerRadius: 14).strokeBorder(.white.opacity(0.07)))
+    }
+}
+
+struct OpenAISetup: View {
+    let setup: Setup
+    let close: () -> Void
+    @State private var key = ""
+    @State private var consent: Bool
+    @State private var confirmRemoval = false
+
+    init(setup: Setup, close: @escaping () -> Void) {
+        self.setup = setup
+        self.close = close
+        _consent = State(initialValue: setup.allowOpenAI && setup.hasKey)
+    }
+
+    private var canSave: Bool {
+        setup.hasKey || (consent && !key.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
+    }
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 18) {
+            Text(setup.hasKey ? "OpenAI settings" : "Set up OpenAI")
+                .font(.system(size: 26, weight: .semibold)).tracking(-0.7)
+            VStack(alignment: .leading, spacing: 9) {
                 HStack {
                     Text("OpenAI API key").fontWeight(.semibold)
                     Spacer()
-                    if setup.hasKey {
-                        Label("Saved in Keychain", systemImage: "checkmark").foregroundStyle(.secondary)
-                        Button("Remove", role: .destructive) { save(remove: true) }.buttonStyle(.link)
-                    }
+                    Link("Get an API key ↗", destination: URL(string: "https://platform.openai.com/api-keys")!)
                 }
-                HStack {
-                    SecureField(setup.hasKey ? "Enter a replacement key" : "sk-…", text: $key)
-                        .textFieldStyle(.roundedBorder)
-                        .onSubmit { if !key.isEmpty { save() } }
-                    Button(setup.hasKey ? "Replace" : "Save") { save() }
-                        .disabled(key.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
-                }
-                if let error = setup.keyError {
-                    Text(error).foregroundStyle(.red)
-                }
-                HStack {
-                    Text("Transcription model")
-                    Spacer()
-                    Picker("Transcription model", selection: $model) {
-                        ForEach(Model.allCases, id: \.self) { option in
-                            Text(option.rawValue + (option == .transcribe ? "" : " (legacy)")).tag(option)
-                        }
-                    }.labelsHidden().fixedSize()
-                }
-                Toggle("Allow Murmur to send my recordings to OpenAI for transcription", isOn: $setup.allowOpenAI)
-                    .fixedSize(horizontal: false, vertical: true)
-                Text("OpenAI API charges may apply. Transcripts replace your clipboard contents. At 10 minutes, recording stops and the transcript is copied without pasting.")
-                    .font(.callout).foregroundStyle(.secondary)
+                SecureField(setup.hasKey ? "Saved in Keychain · Enter a new API key to replace" : "sk-…", text: $key)
+                    .textFieldStyle(.plain).padding(12).grouped()
+                if let error = setup.keyError { Text(error).fontWeight(.medium) }
+                Text("Murmur saves your API key in Keychain on this Mac. OpenAI bills your account for transcription.")
+                    .foregroundStyle(.secondary)
             }
-            Divider()
-            VStack(alignment: .leading, spacing: 14) {
-                permission("Microphone", "Record your voice", "mic", setup.microphone == .authorized,
-                           setup.microphone == .notDetermined ? "Allow…" : "Open Settings…", setup.requestMicrophone)
-                permission("Input Monitoring", "Detect Fn taps and cursor changes", "keyboard", setup.listening,
-                           "Open Settings…", setup.requestListening)
-                permission("Accessibility", "Paste text and press Return", "text.cursor", setup.accessibility,
-                           "Open Settings…", setup.requestAccessibility)
-            }
+            Toggle("Allow Murmur to send my recordings to OpenAI for transcription", isOn: $consent)
+                .toggleStyle(.checkbox).fontWeight(.medium)
+            Text("Stopping sends the recording directly to OpenAI. Transcripts replace the clipboard. At ten minutes, recording stops and the result is copied without pasting.")
+                .foregroundStyle(.secondary)
             HStack {
-                Link("Support", destination: URL(string: "https://murmur.aak.sh/")!)
+                Link("Privacy", destination: privacy)
+                if setup.hasKey {
+                    Button("Remove API key") { confirmRemoval = true }
+                        .confirmationDialog("Remove this API key from Keychain?", isPresented: $confirmRemoval,
+                                            titleVisibility: .visible) {
+                            Button("Remove API key", role: .destructive) { save(remove: true) }
+                            Button("Cancel", role: .cancel) {}
+                        }
+                }
                 Spacer()
-                Link("Privacy Policy", destination: URL(string: "https://murmur.aak.sh/privacy/")!)
-            }.font(.callout)
+                Button("Cancel", action: close).keyboardShortcut(.cancelAction)
+                Button("Save") { save() }.buttonStyle(PrimaryButton()).keyboardShortcut(.defaultAction)
+                    .disabled(!canSave).opacity(canSave ? 1 : 0.45)
+            }
         }
-        .tint(.primary)
-        .padding(.horizontal, 26).padding(.vertical, 22)
-        .frame(width: 458, alignment: .leading)
         .fixedSize(horizontal: false, vertical: true)
+        .tint(.white).buttonStyle(.plain)
+        .padding(26).frame(width: 422).background(Color(white: 0.063))
+        .environment(\.colorScheme, .dark)
         .onDisappear { key = "" }
     }
 
-    private func permission(_ title: String, _ detail: String, _ icon: String, _ enabled: Bool,
-                            _ button: String, _ action: @escaping () -> Void) -> some View {
-        HStack(spacing: 12) {
-            Image(systemName: icon).font(.title2).foregroundStyle(.secondary).frame(width: 26)
-            VStack(alignment: .leading, spacing: 2) {
-                Text(title).fontWeight(.medium)
-                Text(detail).foregroundStyle(.secondary).font(.callout)
-            }
-            Spacer()
-            if enabled {
-                Label("Allowed", systemImage: "checkmark.circle.fill").foregroundStyle(.primary)
-            } else {
-                Button(button, action: action)
-            }
-        }
-    }
-
     private func save(remove: Bool = false) {
+        guard remove || canSave else { return }
         do {
-            if remove { try Keychain.remove() } else { try Keychain.save(key) }
-            key = ""
+            if remove { try Keychain.remove() }
+            else if !key.isEmpty { try Keychain.save(key) }
             setup.hasKey = !remove
+            setup.allowOpenAI = !remove && consent
             setup.keyError = nil
+            key = ""
+            close()
         } catch {
             setup.keyError = error.localizedDescription
         }

@@ -1,6 +1,6 @@
 import SwiftUI
 
-// Render the actual settings and recording views with sample levels, without
+// Render the actual menu bar panel and recording views with sample levels, without
 // reading Keychain, recording from the microphone or capturing any desktop data.
 @main @MainActor
 struct StoreScreenshot {
@@ -9,7 +9,7 @@ struct StoreScreenshot {
         app.setActivationPolicy(.accessory)
         app.appearance = NSAppearance(named: .darkAqua)
         app.applicationIconImage = NSImage(contentsOfFile: ".build/Murmur.xcarchive/Products/Applications/Murmur.app/Contents/Resources/Murmur.icns")
-        let setup = Setup()
+        let setup = Setup(allowOpenAI: true)
         setup.hasKey = true
         setup.microphone = .authorized
         setup.listening = true
@@ -20,7 +20,7 @@ struct StoreScreenshot {
         bubble.seconds = 42
         for _ in 0..<12 { bubble.meter.sample(0.73) }
 
-        let controls = SettingsView(setup: setup)
+        let controls = ControlPanel(setup: setup, toggle: {}, discard: {}, configure: {}, quit: {})
             .background(Color(white: 0.155))
             .clipShape(RoundedRectangle(cornerRadius: 15))
             .overlay(RoundedRectangle(cornerRadius: 15).stroke(.white.opacity(0.16)))
@@ -40,7 +40,7 @@ struct StoreScreenshot {
                     Text("Speak where\nyou ").foregroundColor(.white) + Text("type.").italic().foregroundColor(accent)
                     Text("Tap Fn to record. Tap once to paste, or twice to paste and press Return.")
                         .font(.system(size: 26)).foregroundStyle(.white.opacity(0.86)).lineSpacing(5)
-                    Text("Uses your own OpenAI API key.")
+                    Text("Dictate into notes, messages and documents.")
                         .font(.system(size: 19)).foregroundStyle(accent)
                 }.frame(width: 510, alignment: .leading).font(.system(size: 72, weight: .bold))
                 controls

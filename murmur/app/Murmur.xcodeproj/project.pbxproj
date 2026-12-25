@@ -67,12 +67,12 @@
             isa = PBXShellScriptBuildPhase;
             buildActionMask = 2147483647;
             files = ();
-            inputPaths = ("$(SRCROOT)/Scripts/Icon.swift");
+            inputPaths = ("$(SRCROOT)/Sources/Murmur/Waveform.swift", "$(SRCROOT)/Scripts/Icon.swift");
             name = "Render Murmur icon";
             outputPaths = ("$(TARGET_BUILD_DIR)/$(UNLOCALIZED_RESOURCES_FOLDER_PATH)/Murmur.icns");
             runOnlyForDeploymentPostprocessing = 0;
             shellPath = /bin/bash;
-            shellScript = "set -eu\nicons=\"$DERIVED_FILE_DIR/Murmur.iconset\"\nmkdir -p \"$icons\"\nxcrun swift \"$SCRIPT_INPUT_FILE_0\" \"$icons\"\niconutil -c icns \"$icons\" -o \"$SCRIPT_OUTPUT_FILE_0\"\n";
+            shellScript = "set -eu\nicons=\"$DERIVED_FILE_DIR/Murmur.iconset\"\nmkdir -p \"$icons\"\ncat \"$SCRIPT_INPUT_FILE_0\" \"$SCRIPT_INPUT_FILE_1\" | xcrun swift - \"$icons\"\niconutil -c icns \"$icons\" -o \"$SCRIPT_OUTPUT_FILE_0\"\n";
         };
     };
     rootObject = 200000000000000000000001;
