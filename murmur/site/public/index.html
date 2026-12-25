@@ -6,19 +6,19 @@
   <title>Murmur · Tap to dictate on your Mac</title>
   <meta name="description" content="Tap Fn, speak, and paste your words into the Mac app you’re using. A free menu bar dictation app for macOS 14+ with your own OpenAI API key.">
   <link rel="canonical" href="https://murmur.aak.sh/">
-  <link rel="icon" href="/icon.svg" type="image/svg+xml">
-  <link rel="apple-touch-icon" href="/icon.png">
+  <link rel="icon" href="/icon.svg?v=1.2.0" type="image/svg+xml">
+  <link rel="apple-touch-icon" href="/icon.png?v=1.2.0">
   <meta property="og:type" content="website">
   <meta property="og:title" content="Murmur · Tap to dictate on your Mac">
   <meta property="og:description" content="Tap Fn, speak, and paste your words into the Mac app you’re using. A free menu bar dictation app for macOS 14+ with your own OpenAI API key.">
   <meta property="og:url" content="https://murmur.aak.sh/">
-  <meta property="og:image" content="https://murmur.aak.sh/social.png">
+  <meta property="og:image" content="https://murmur.aak.sh/social.png?v=1.2.0">
   <meta name="twitter:card" content="summary_large_image">
-  <link rel="stylesheet" href="/style.css?v=1.1.1">
+  <link rel="stylesheet" href="/style.css?v=1.2.0">
 </head>
 <body class="home">
   <header>
-    <a class="brand" href="/"><img src="/icon.svg" alt="" width="36" height="36">Murmur</a>
+    <a class="brand" href="/"><img src="/icon.svg?v=1.2.0" alt="" width="36" height="36">Murmur</a>
     <nav><a href="#support">Support</a><a href="/privacy/">Privacy</a></nav>
   </header>
   <main>
@@ -28,21 +28,21 @@
       <p>Tap Fn, say what’s on your mind, and tap again. Murmur pastes your words right where you left the cursor.</p>
       <div class="actions">
         <button id="demo" hidden><span aria-hidden="true">▶</span> Play demo</button>
-        <a class="setup" href="#setup">Set up Murmur <span aria-hidden="true">↓</span></a>
+        <a class="setup" href="https://github.com/aakashns/open-source/tree/main/murmur/app">View source <span aria-hidden="true">↗</span></a>
       </div>
       <div class="scene" role="group" aria-label="Simulated dictation demo">
         <div class="note">
           <div class="bar"><i></i><i></i><i></i><span>Weekend plans</span></div>
           <div class="copy">Let’s meet by the lake.<span id="words"> I’ll bring coffee and a couple of croissants.</span><b></b></div>
         </div>
-        <div class="pill" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div>
+        <div class="pill" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><time>0:02</time></div>
       </div>
       <small id="status" aria-live="polite">Simulated demo · No microphone access needed</small>
     </section>
     <section class="features" aria-label="Features">
       <div><kbd>Fn</kbd><h2>Paste at the cursor</h2><p>Dictate into a note, a document or a message without switching apps.</p></div>
       <div><kbd>Fn</kbd> <kbd>Fn</kbd><h2>Send in two taps</h2><p>Double-tap when you finish speaking to press Return after the text appears.</p></div>
-      <div><img src="/icon.svg" alt="" width="36" height="36"><h2>Use your own key</h2><p>Choose your OpenAI model. Your key stays in Keychain and audio goes straight to OpenAI. API charges may apply.</p></div>
+      <div><img src="/icon.svg?v=1.2.0" alt="" width="36" height="36"><h2>Use your own key</h2><p>Choose your OpenAI model. Your key stays in Keychain and audio goes straight to OpenAI. API charges may apply.</p></div>
     </section>
     <section id="support">
     <h2 class="section-title">Murmur support</h2>
@@ -59,13 +59,15 @@
     <p>In System Settings → Keyboard, set the Fn or Globe key action to “Do Nothing”. Check that another app isn’t using the same shortcut. Tap and release Fn on its own.</p>
     <h2>Text didn’t appear</h2>
     <p>Keep the destination active while transcription runs. Clicking elsewhere or typing can interrupt paste. If transcription succeeded, press ⌘V to paste the result manually. For an API error, check your key, model access and API balance.</p>
+    <h2>How long can I record?</h2>
+    <p>The timer shows elapsed time. After ten minutes, Murmur stops recording and sends the audio for transcription. It copies the result to your clipboard without pasting or pressing Return.</p>
     <h2>Discard a recording</h2>
     <p>Choose Discard Recording from the menu bar before stopping. This deletes the recording without sending it to OpenAI.</p>
     <h2>Contact support</h2>
     <p>Email <a href="mailto:hi@aak.sh">hi@aak.sh</a> with your macOS version and what happened. Please keep API keys, recordings and private transcripts out of support requests.</p>
     </section>
   </main>
-  <script src="/demo.js?v=1.1.1" defer></script>
+  <script src="/demo.js?v=1.2.0" defer></script>
   <footer><span>© 2026 Aakash N S</span><span>Written by AI on behalf of Aakash N S.</span></footer>
 </body>
 </html>

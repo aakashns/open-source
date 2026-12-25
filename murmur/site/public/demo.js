@@ -7,6 +7,10 @@ demo.hidden = false
 demo.addEventListener("click", () => {
   demo.disabled = true
   words.hidden = true
+  const timer = scene.querySelector("time")
+  timer.textContent = "0:00"
+  setTimeout(() => { timer.textContent = "0:01" }, 1000)
+  setTimeout(() => { timer.textContent = "0:02" }, 2000)
   scene.classList.add("playing")
   statusLine.textContent = "Listening to an example…"
   setTimeout(() => {
