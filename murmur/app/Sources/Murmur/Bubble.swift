@@ -75,8 +75,13 @@ final class Bubble {
 struct BubbleView: View {
     let bubble: Bubble
 
+    private var isNotice: Bool {
+        if case .notice = bubble.phase { return true }
+        return false
+    }
+
     var body: some View {
-        HStack(spacing: bubble.phase == .recording ? 8 : 12) {
+        HStack(spacing: 8) {
             switch bubble.phase {
             case .recording:
                 let heights = bubble.meter.heights
@@ -96,8 +101,10 @@ struct BubbleView: View {
                     .foregroundStyle(.white.opacity(0.88))
                     .frame(width: 34, alignment: .trailing)
             case .transcribing, .submitQueued:
-                ProgressView().controlSize(.small)
-                Text(bubble.phase == .submitQueued ? "Transcribing · Submit queued" : "Transcribing…")
+                Text(bubble.phase == .submitQueued ? "Submit queued" : "Transcribing…")
+                    .font(.system(size: 11.5, weight: .medium))
+                    .lineLimit(1).minimumScaleFactor(0.9)
+                    .accessibilityLabel(bubble.phase == .submitQueued ? "Transcribing, submit queued" : "Transcribing")
             case .notice(let message):
                 Text(message)
             case .idle:
@@ -106,8 +113,8 @@ struct BubbleView: View {
         }
         .font(.system(size: 13, weight: .medium))
         .foregroundStyle(.white)
-        .padding(.horizontal, bubble.phase == .recording ? 12 : 18)
-        .frame(height: bubble.phase == .recording ? 36 : 46)
+        .padding(.horizontal, isNotice ? 18 : 6)
+        .frame(width: isNotice ? nil : 94, height: isNotice ? 46 : 36)
         .background(Color(white: 0.07).opacity(0.97), in: Capsule())
         .overlay(Capsule().strokeBorder(.white.opacity(0.16)))
         .shadow(color: .black.opacity(0.24), radius: 8, y: 3)

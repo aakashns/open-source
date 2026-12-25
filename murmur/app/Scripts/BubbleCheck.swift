@@ -19,9 +19,9 @@ struct BubbleCheck {
             precondition(!panel.isKeyWindow && panel.ignoresMouseEvents)
             precondition(front == NSWorkspace.shared.frontmostApplication)
             precondition(abs(panel.frame.midX - frame.midX) <= 1 && panel.frame.minY == frame.minY + 16)
-            if phase == .recording {
+            if [.recording, .transcribing, .submitQueued].contains(phase) {
                 // The transparent shadow margin is 16 points on each side.
-                precondition((87...94).contains(panel.frame.width - 32))
+                precondition(panel.frame.width - 32 == 94)
                 precondition(panel.frame.height - 32 == 36)
             }
             if phase == .recording, let view = panel.contentView,

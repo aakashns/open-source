@@ -6,23 +6,23 @@
   <title>Murmur · Tap to dictate on your Mac</title>
   <meta name="description" content="Tap Fn, speak, then tap again to paste at your cursor. Double-tap to send. Free, open source dictation for macOS 14 and later.">
   <link rel="canonical" href="https://murmur.aak.sh/">
-  <link rel="icon" href="/icon.svg?v=1.3.0" type="image/svg+xml">
-  <link rel="apple-touch-icon" href="/icon.png?v=1.3.0">
+  <link rel="icon" href="/icon.svg?v=1.3.1" type="image/svg+xml">
+  <link rel="apple-touch-icon" href="/icon.png?v=1.3.1">
   <meta property="og:type" content="website">
   <meta property="og:title" content="Murmur · Tap to dictate on your Mac">
   <meta property="og:description" content="Tap Fn, speak, then tap again to paste at your cursor. Double-tap to send. Free, open source dictation for macOS 14 and later.">
   <meta property="og:url" content="https://murmur.aak.sh/">
-  <meta property="og:image" content="https://murmur.aak.sh/social.png?v=1.3.0">
+  <meta property="og:image" content="https://murmur.aak.sh/social.png?v=1.3.1">
   <meta property="og:image:width" content="1200">
   <meta property="og:image:height" content="630">
   <meta property="og:image:alt" content="Murmur. Speak where you type. The Fn key and a live dictation timer on a Mac.">
-  <meta name="twitter:image" content="https://murmur.aak.sh/social.png?v=1.3.0">
+  <meta name="twitter:image" content="https://murmur.aak.sh/social.png?v=1.3.1">
   <meta name="twitter:card" content="summary_large_image">
-  <link rel="stylesheet" href="/style.css?v=1.3.0">
+  <link rel="stylesheet" href="/style.css?v=1.3.1">
 </head>
 <body class="home">
   <header>
-    <a class="brand" href="/"><img src="/icon.svg?v=1.3.0" alt="" width="36" height="36">Murmur</a>
+    <a class="brand" href="/"><img src="/icon.svg?v=1.3.1" alt="" width="36" height="36">Murmur</a>
     <nav><a href="#support">Support</a><a href="/privacy/">Privacy</a></nav>
   </header>
   <main>
@@ -43,16 +43,16 @@
         <div class="controls" aria-hidden="true">
           <kbd>Fn</kbd>
           <div class="pill"><span class="wave"><i></i><i></i><i></i><i></i><i></i><i></i><i></i></span><time>0:02</time></div>
-          <div class="transcribing"><i></i> Transcribing…</div>
+          <div class="transcribing">Transcribing…</div>
         </div>
       </div>
-      <audio preload="none" src="/demo.mp3?v=1.3.0"></audio>
+      <audio preload="none" src="/demo.mp3?v=1.3.1"></audio>
       <small id="status" aria-live="polite">Demo with sound · No microphone needed</small>
     </section>
     <section class="features" aria-label="Features">
       <div><kbd>Fn</kbd><h2>Paste at the cursor</h2><p>Dictate into a note, a document or a message without switching apps.</p></div>
       <div><kbd>Fn</kbd> <kbd>Fn</kbd><h2>Send in two taps</h2><p>Double-tap when you finish speaking to press Return after the text appears.</p></div>
-      <div><img src="/icon.svg?v=1.3.0" alt="" width="36" height="36"><h2>Keep your place</h2><p>A small bubble shows your voice level and recording time without covering your work.</p></div>
+      <div><img src="/icon.svg?v=1.3.1" alt="" width="36" height="36"><h2>Keep your place</h2><p>A small bubble shows your voice level and recording time without covering your work.</p></div>
     </section>
     <section id="support">
     <h2 class="section-title">Murmur support</h2>
@@ -60,6 +60,7 @@
       <div class="step"><span>Start recording</span><kbd>Fn</kbd></div>
       <div class="step"><span>Stop and paste</span><kbd>Fn</kbd></div>
       <div class="step"><span>Stop, paste and press Return</span><kbd>Fn</kbd><kbd>Fn</kbd></div>
+      <div class="step"><span>Discard or cancel</span><kbd>Esc</kbd></div>
     </div>
     <p>When you finish speaking, tap twice within two seconds to send Return after pasting. In some apps Return sends a message. In others it adds a new line. To review the text first, tap just once.</p>
     <h2 id="setup">Set up Murmur</h2>
@@ -71,13 +72,13 @@
     <p>Keep the destination active while transcription runs. Clicking elsewhere or typing can interrupt paste. If transcription succeeded, press ⌘V to paste the result manually. For an API error, check your API key, model access and API balance.</p>
     <h2>How long can I record?</h2>
     <p>The timer shows elapsed time. After ten minutes, Murmur stops recording and sends the audio for transcription. It copies the result to your clipboard without pasting or pressing Return.</p>
-    <h2>Discard a recording</h2>
-    <p>Click the waveform and choose Discard recording before stopping. This deletes the recording without sending it to OpenAI.</p>
+    <h2>Discard a recording or cancel transcription</h2>
+    <p>Press Esc while recording to delete the audio before upload. During transcription, Esc cancels the request and any queued Return. It can’t recall audio already sent to OpenAI or undo a paste. The active app also receives Esc.</p>
     <h2>Contact support</h2>
     <p>Email <a href="mailto:hi@aak.sh">hi@aak.sh</a> with your macOS version and what happened. Please keep API keys, recordings and private transcripts out of support requests.</p>
     </section>
   </main>
-  <script src="/demo.js?v=1.3.0" defer></script>
+  <script src="/demo.js?v=1.3.1" defer></script>
   <footer><a href="https://github.com/aakashns/open-source/tree/main/murmur/app">Source on GitHub ↗</a><span>© 2026 Aakash N S</span><span>Written by AI on behalf of Aakash N S.</span></footer>
 </body>
 </html>
