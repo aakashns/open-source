@@ -6,7 +6,7 @@ struct BubbleCheck {
         app.setActivationPolicy(.accessory)
         let bubble = Bubble()
         let front = NSWorkspace.shared.frontmostApplication
-        for phase in [Bubble.Phase.recording, .transcribing, .submitting, .notice("Transcript copied. Press ⌘V to paste.")] {
+        for phase in [Bubble.Phase.recording, .transcribing, .transcribingAndSubmitting, .notice("Transcript copied. Press ⌘V to paste.")] {
             bubble.show(phase)
             if phase == .recording {
                 bubble.seconds = 42
@@ -23,12 +23,13 @@ struct BubbleCheck {
                 // The transparent shadow margin is 16 points on each side.
                 precondition(panel.frame.width - 32 == 94)
                 precondition(panel.frame.height - 32 == 36)
-            } else if phase == .transcribing || phase == .submitting {
-                precondition((150...164).contains(panel.frame.width - 32))
+            } else if phase == .transcribing || phase == .transcribingAndSubmitting {
+                let range: ClosedRange<CGFloat> = phase == .transcribing ? 150...164 : 210...260
+                precondition(range.contains(panel.frame.width - 32))
                 precondition(panel.frame.height - 32 == 40)
             }
             let name = phase == .recording ? "bubble" : (phase == .transcribing ? "transcribing" : "submitting")
-            if [.recording, .transcribing, .submitting].contains(phase), let view = panel.contentView,
+            if [.recording, .transcribing, .transcribingAndSubmitting].contains(phase), let view = panel.contentView,
                let bitmap = view.bitmapImageRepForCachingDisplay(in: view.bounds) {
                 view.cacheDisplay(in: view.bounds, to: bitmap)
                 try bitmap.representation(using: .png, properties: [:])!.write(to:

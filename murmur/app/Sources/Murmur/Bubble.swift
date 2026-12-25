@@ -20,7 +20,7 @@ struct VoiceMeter {
 @MainActor @Observable
 final class Bubble {
     enum Phase: Equatable {
-        case idle, recording, transcribing, submitting, notice(String)
+        case idle, recording, transcribing, transcribingAndSubmitting, notice(String)
     }
 
     private(set) var phase: Phase = .idle
@@ -100,9 +100,9 @@ struct BubbleView: View {
                     .font(.system(size: 12, weight: .medium).monospacedDigit())
                     .foregroundStyle(.white.opacity(0.88))
                     .frame(width: 34, alignment: .trailing)
-            case .transcribing, .submitting:
+            case .transcribing, .transcribingAndSubmitting:
                 ProgressView().controlSize(.small).accessibilityHidden(true)
-                Text(bubble.phase == .submitting ? "Submitting…" : "Transcribing…")
+                Text(bubble.phase == .transcribingAndSubmitting ? "Transcribing & Submitting…" : "Transcribing…")
                     .fixedSize()
             case .notice(let message):
                 Text(message)

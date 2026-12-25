@@ -2,7 +2,7 @@
 
 A macOS 14+ menu bar app for tap-to-toggle dictation. Tap **Fn**, speak, then tap **Fn** again. The bottom-center bubble shows live microphone levels in a compact, stationary meter. Murmur sends the recording to OpenAI, copies the result, and presses ⌘V in the destination app. The meter displays elapsed time. At ten minutes recording stops automatically and the result is copied without pasting or submitting. A single stop tap pastes immediately when transcription finishes.
 
-To **paste and submit**, hold **Shift** and tap **Fn** when you finish speaking. The bubble shows “Transcribing…” and then “Submitting…” as Murmur pastes and presses Return once. The destination app decides whether Return sends a message or inserts a newline. Shift + Fn has no effect when idle or during transcription.
+To **paste and submit**, hold **Shift** and tap **Fn** when you finish speaking. The bubble shows “Transcribing & Submitting…” until Murmur has pasted and pressed Return once. The destination app decides whether Return sends a message or inserts a newline. Shift + Fn has no effect when idle or during transcription.
 
 Press **Esc** during recording to discard the audio, or during transcription to cancel the request and any queued Return. Murmur observes Escape without intercepting it. The frontmost app can respond to the same key. Cancellation cannot recall audio already sent or undo text already pasted.
 
