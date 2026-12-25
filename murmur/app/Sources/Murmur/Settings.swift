@@ -104,6 +104,40 @@ private struct PrimaryButton: ButtonStyle {
     }
 }
 
+private struct SetupMark: View {
+    let done: Bool
+
+    var body: some View {
+        Image(systemName: done ? "checkmark.circle.fill" : "exclamationmark.triangle.fill")
+            .symbolRenderingMode(.monochrome)
+            .foregroundStyle(done ? Color.green : Color.red)
+            .accessibilityLabel(done ? "Complete" : "Pending")
+    }
+}
+
+private struct PermissionChecklist: View {
+    let setup: Setup
+
+    var body: some View {
+        VStack(spacing: 10) {
+            entry("Microphone", done: setup.microphone == .authorized)
+            entry("Accessibility", done: setup.accessibility)
+            if setup.accessibility {
+                entry(setup.listening ? "Keyboard shortcuts" : "Input Monitoring", done: setup.listening)
+            }
+        }.padding(.vertical, 12)
+    }
+
+    private func entry(_ title: String, done: Bool) -> some View {
+        HStack(spacing: 9) {
+            Text(title).fontWeight(.medium)
+            Spacer()
+            Text(done ? "Allowed" : "Pending").foregroundStyle(.secondary)
+            SetupMark(done: done).frame(width: 16)
+        }.accessibilityElement(children: .combine)
+    }
+}
+
 struct PermissionGuide: View {
     let setup: Setup
     let request: (Setup.Permission) -> Void
@@ -131,6 +165,7 @@ struct PermissionGuide: View {
                     Text("Allow " + step.rawValue).font(.system(size: 22, weight: .semibold))
                     Text(step.explanation).foregroundStyle(.secondary)
                 }
+                PermissionChecklist(setup: setup).grouped()
                 if !microphone {
                     VStack(spacing: 6) {
                         Text("Turn on Murmur in " + step.rawValue + ".").fontWeight(.medium)
@@ -138,7 +173,7 @@ struct PermissionGuide: View {
                             .foregroundStyle(.secondary)
                         Text("If asked, choose Quit & Reopen.").foregroundStyle(.secondary)
                     }
-                    .frame(maxWidth: .infinity).padding(.vertical, 13).grouped()
+                    .frame(maxWidth: .infinity)
                 } else if !prompt {
                     Text("Turn on Murmur under Microphone in System Settings.")
                 }
@@ -147,7 +182,10 @@ struct PermissionGuide: View {
                         .frame(maxWidth: .infinity)
                 }.buttonStyle(PrimaryButton())
             } else {
-                Label("Ready to dictate", systemImage: "checkmark.circle.fill")
+                HStack {
+                    SetupMark(done: true)
+                    Text("Ready to dictate")
+                }
             }
         }
         .multilineTextAlignment(.center).lineSpacing(2)
@@ -172,7 +210,10 @@ struct ControlPanel: View {
                 Image(nsImage: NSApp.applicationIconImage).resizable().frame(width: 38, height: 38)
                 Text("Murmur").font(.system(size: 21, weight: .semibold)).tracking(-0.7)
                 Spacer()
-                Text(status).font(.system(size: 12, weight: .medium)).foregroundStyle(.secondary)
+                HStack(spacing: 5) {
+                    if setup.activity == .idle { SetupMark(done: setup.ready) }
+                    Text(status).foregroundStyle(.secondary)
+                }.font(.system(size: 12, weight: .medium))
             }
             if setup.activity == .transcribing {
                 HStack {
@@ -202,7 +243,10 @@ struct ControlPanel: View {
                 Button(action: configure) {
                     HStack(spacing: 12) {
                         VStack(alignment: .leading, spacing: 6) {
-                            Text("Set up OpenAI").font(.system(size: 25, weight: .semibold)).tracking(-0.8)
+                            HStack {
+                                SetupMark(done: false)
+                                Text("Set up OpenAI").font(.system(size: 23, weight: .semibold)).tracking(-0.8)
+                            }
                             Text(setup.hasKey ? "Allow transcription to start dictating." : "Add your API key to start dictating.")
                                 .font(.system(size: 13)).foregroundStyle(.black.opacity(0.72))
                         }
@@ -212,13 +256,16 @@ struct ControlPanel: View {
                     .foregroundStyle(.black).padding(16).background(.white, in: RoundedRectangle(cornerRadius: 17))
                 }
             } else {
-                Button("Continue setup", action: resumeSetup).buttonStyle(PrimaryButton())
+                Button(action: resumeSetup) {
+                    Text("Continue setup").frame(maxWidth: .infinity)
+                }.buttonStyle(PrimaryButton())
             }
 
             VStack(spacing: 0) {
                 if setup.connected {
                     Button(action: configure) {
                         row("OpenAI", icon: "key") {
+                            SetupMark(done: true)
                             Text("Manage").foregroundStyle(.secondary)
                             Image(systemName: "chevron.right").font(.caption).foregroundStyle(.secondary)
                         }
@@ -245,6 +292,7 @@ struct ControlPanel: View {
                 VStack(spacing: 0) {
                     Button { showPermissions.toggle() } label: {
                         row("Permissions", icon: "lock") {
+                            SetupMark(done: true)
                             Text("All allowed").foregroundStyle(.secondary)
                             Image(systemName: showPermissions ? "chevron.up" : "chevron.down")
                                 .font(.caption).foregroundStyle(.secondary)
@@ -252,11 +300,11 @@ struct ControlPanel: View {
                     }
                     if showPermissions {
                         Divider()
-                        row("Microphone", icon: "mic") { Text("Record").foregroundStyle(.secondary) }
-                        row("Accessibility", icon: "text.cursor") { Text("Paste and Return").foregroundStyle(.secondary) }
-                        row("Keyboard shortcuts", icon: "keyboard") { Text("Fn and Esc").foregroundStyle(.secondary) }
+                        PermissionChecklist(setup: setup)
                     }
                 }.grouped()
+            } else {
+                PermissionChecklist(setup: setup).grouped()
             }
             HStack(spacing: 18) {
                 Link("Support", destination: support)
@@ -331,8 +379,12 @@ struct OpenAISetup: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 18) {
-            Text(setup.hasKey ? "OpenAI settings" : "Set up OpenAI")
-                .font(.system(size: 26, weight: .semibold)).tracking(-0.7)
+            HStack {
+                Text(setup.hasKey ? "OpenAI settings" : "Set up OpenAI")
+                    .font(.system(size: 26, weight: .semibold)).tracking(-0.7)
+                Spacer()
+                SetupMark(done: setup.connected).font(.title3)
+            }
             VStack(alignment: .leading, spacing: 9) {
                 HStack {
                     Text("OpenAI API key").fontWeight(.semibold)
