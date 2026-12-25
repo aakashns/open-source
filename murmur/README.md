@@ -13,5 +13,3 @@ Murmur is covered by the repository’s [MIT license](../LICENSE).
 Serve `site/public` as static files. Run `python3 site/check_store.py` to write the local availability flag. Until Apple lists the matching app ID and bundle ID in the US catalog, the site links to setup. The check exits successfully once the Mac App Store badge is enabled.
 
 The demo plays a local synthetic voice clip generated with [Kokoro](https://github.com/thewh1teagle/kokoro-onnx) and synthesized keyboard sounds. It uses no microphone or external API. The [Mac App Store badge](https://developer.apple.com/app-store/marketing/guidelines/) is Apple artwork and is excluded from the repository license.
-
-Written by AI on behalf of Aakash N S.
