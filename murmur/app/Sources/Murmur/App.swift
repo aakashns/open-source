@@ -2,11 +2,13 @@ import AppKit
 import SwiftUI
 
 @main @MainActor
-final class App: NSObject, NSApplicationDelegate, NSMenuDelegate {
+final class App: NSObject, NSApplicationDelegate, NSWindowDelegate {
     private let setup = Setup()
     private let keyboard = Keyboard()
     private let bubble = Bubble()
-    private var settings: NSWindow?
+    private let panel = NSPopover()
+    private var editor: NSWindow?
+    private var destination: NSRunningApplication?
     private var item: NSStatusItem!
     private var recorder: Recorder?
     private var metering: Task<Void, Never>?
@@ -24,12 +26,14 @@ final class App: NSObject, NSApplicationDelegate, NSMenuDelegate {
     func applicationDidFinishLaunching(_ notification: Notification) {
         installEditMenu()
         item = NSStatusBar.system.statusItem(withLength: NSStatusItem.squareLength)
-        item.menu = NSMenu()
-        item.menu?.delegate = self
+        item.button?.target = self
+        item.button?.action = #selector(togglePanel)
+        panel.behavior = .transient
+        panel.appearance = NSAppearance(named: .darkAqua)
         updateIcon()
         setup.checkKey()
         checkPermissions()
-        if !setup.ready { showSettings() }
+        if !setup.ready { showPanel() }
         let center = NSWorkspace.shared.notificationCenter
         for name in [NSWorkspace.willSleepNotification, NSWorkspace.sessionDidResignActiveNotification] {
             center.addObserver(self, selector: #selector(cancel), name: name, object: nil)
@@ -37,7 +41,7 @@ final class App: NSObject, NSApplicationDelegate, NSMenuDelegate {
     }
 
     func applicationShouldHandleReopen(_ sender: NSApplication, hasVisibleWindows flag: Bool) -> Bool {
-        showSettings()
+        showPanel()
         return true
     }
 
@@ -56,25 +60,70 @@ final class App: NSObject, NSApplicationDelegate, NSMenuDelegate {
         }
     }
 
-    @objc private func showSettings() {
-        if settings == nil {
-            let window = NSWindow(contentViewController: NSHostingController(rootView: SettingsView(setup: setup)))
-            window.title = "Murmur Settings"
-            window.styleMask = [.titled, .closable]
-            window.isReleasedWhenClosed = false
-            window.center()
-            settings = window
+    @objc private func togglePanel() {
+        if panel.isShown { panel.performClose(nil) }
+        else { showPanel() }
+    }
+
+    private func showPanel() {
+        if let editor, editor.isVisible {
+            NSApp.activate(ignoringOtherApps: true)
+            editor.makeKeyAndOrderFront(nil)
+            return
         }
-        NSApp.activate(ignoringOtherApps: true)
-        settings?.makeKeyAndOrderFront(nil)
+        guard let button = item.button, !panel.isShown else { return }
+        checkPermissions()
+        let front = NSWorkspace.shared.frontmostApplication
+        destination = front == .current ? nil : front
+        panel.contentViewController = NSHostingController(rootView: ControlPanel(
+            setup: setup,
+            toggle: { [weak self] in self?.toggleFromPanel() },
+            discard: { [weak self] in
+                self?.panel.performClose(nil)
+                self?.cancel()
+            },
+            configure: { [weak self] in self?.showEditor() },
+            quit: { NSApp.terminate(nil) }
+        ))
+        panel.show(relativeTo: button.bounds, of: button, preferredEdge: .minY)
         permissionCheck?.cancel()
-        permissionCheck = Task {
-            while !Task.isCancelled {
+        permissionCheck = Task { [weak self] in
+            while !Task.isCancelled, let self, panel.isShown || !setup.listening {
                 checkPermissions()
-                if settings?.isVisible != true && setup.listening { break }
                 try? await Task.sleep(for: .seconds(1))
             }
         }
+    }
+
+    private func toggleFromPanel() {
+        panel.performClose(nil)
+        // Return focus only if Murmur took it. Never override a switch to another app.
+        if NSWorkspace.shared.frontmostApplication == .current {
+            destination?.activate(options: [])
+        }
+        toggle()
+    }
+
+    private func showEditor() {
+        panel.performClose(nil)
+        let view = OpenAISetup(setup: setup) { [weak self] in
+            self?.editor?.close()
+            self?.showPanel()
+        }
+        let window = NSWindow(contentViewController: NSHostingController(rootView: view))
+        window.styleMask = [.titled, .closable]
+        window.title = "Murmur"
+        window.appearance = NSAppearance(named: .darkAqua)
+        window.isReleasedWhenClosed = false
+        window.delegate = self
+        window.center()
+        editor = window
+        NSApp.activate(ignoringOtherApps: true)
+        window.makeKeyAndOrderFront(nil)
+    }
+
+    func windowWillClose(_ notification: Notification) {
+        if notification.object as? NSWindow === editor { editor = nil }
     }
 
     // Accessory apps need a responder-chain Edit menu for Command-V in the key field.
@@ -93,28 +142,15 @@ final class App: NSObject, NSApplicationDelegate, NSMenuDelegate {
         NSApp.mainMenu = bar
     }
 
-    func menuNeedsUpdate(_ menu: NSMenu) {
-        menu.removeAllItems()
-        if upload == nil {
-            let title = recorder == nil ? "Start Dictation" : "Stop and Transcribe"
-            menu.addItem(withTitle: title, action: #selector(toggle), keyEquivalent: "").target = self
-        }
-        if recorder != nil || upload != nil {
-            let title = recorder != nil ? "Discard Recording" : "Cancel Transcription"
-            menu.addItem(withTitle: title, action: #selector(cancel), keyEquivalent: "").target = self
-        }
-        menu.addItem(.separator())
-        menu.addItem(withTitle: "Settings…", action: #selector(showSettings), keyEquivalent: ",").target = self
-        menu.addItem(withTitle: "Quit Murmur", action: #selector(NSApplication.terminate(_:)), keyEquivalent: "q")
-    }
-
     private func updateIcon() {
-        let name = recorder != nil ? "stop.circle.fill" : (upload != nil ? "ellipsis.circle" : "waveform")
-        item.button?.image = NSImage(systemSymbolName: name, accessibilityDescription: "Murmur")
-        item.button?.toolTip = "Murmur"
+        setup.activity = recorder != nil ? .recording : (upload != nil ? .transcribing : .idle)
+        item.button?.image = Waveform.menuIcon(heights: recorder == nil ? Waveform.peaks : bubble.meter.heights)
+        item.button?.toolTip = recorder != nil ? "Stop and Transcribe" : (upload != nil ? "Transcribing…" : "Murmur")
     }
 
     private func fnTapped(at time: TimeInterval) {
+        guard editor?.isKeyWindow != true else { return }
+        if panel.isShown && setup.ready { panel.performClose(nil) }
         if submission?.consumeTap(at: time) == true {
             if bubble.phase == .transcribing { bubble.show(.submitQueued) }
             return
@@ -132,7 +168,7 @@ final class App: NSObject, NSApplicationDelegate, NSMenuDelegate {
         submission = nil
         setup.refresh()
         guard setup.ready else {
-            showSettings()
+            showPanel()
             return
         }
         do {
@@ -153,6 +189,7 @@ final class App: NSObject, NSApplicationDelegate, NSMenuDelegate {
                     let seconds = recorder.seconds
                     if seconds != bubble.seconds { bubble.seconds = seconds }
                     bubble.meter.sample(recorder.level())
+                    item.button?.image = Waveform.menuIcon(heights: bubble.meter.heights)
                     try? await Task.sleep(for: .milliseconds(33))
                 }
             }
@@ -182,7 +219,7 @@ final class App: NSObject, NSApplicationDelegate, NSMenuDelegate {
                 submission = nil
                 setup.checkKey()
                 bubble.show(.idle)
-                showSettings()
+                showPanel()
                 updateIcon()
                 return
             }

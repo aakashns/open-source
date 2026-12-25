@@ -1,6 +1,6 @@
 import AppKit
 
-// Draw the same paired wave peaks at each macOS icon resolution.
+// Draw the same seven-bar mark at each macOS icon resolution.
 for size in [16, 32, 128, 256, 512] {
     for scale in [1, 2] {
         let pixels = size * scale
@@ -24,12 +24,7 @@ for size in [16, 32, 128, 256, 512] {
         NSGraphicsContext.restoreGraphicsState()
         NSGradient(starting: NSColor(white: 0.22, alpha: 1),
                    ending: NSColor(white: 0.045, alpha: 1))!.draw(in: tile, angle: -90)
-        for (index, height) in [112, 264, 446, 228, 390, 244, 112].enumerated() {
-            let rect = NSRect(x: 228 + 84 * index, y: 512 - height / 2, width: 64, height: height)
-            let bar = NSBezierPath(roundedRect: rect, xRadius: 32, yRadius: 32)
-            NSGradient(starting: NSColor(white: 1.0, alpha: 1),
-                       ending: NSColor(white: 0.85, alpha: 1))!.draw(in: bar, angle: -90)
-        }
+        Waveform.draw(in: NSRect(x: 232, y: 292, width: 560, height: 440), color: .white)
         NSGraphicsContext.restoreGraphicsState()
         let suffix = scale == 1 ? "" : "@2x"
         let name = "icon_\(size)x\(size)\(suffix).png"
