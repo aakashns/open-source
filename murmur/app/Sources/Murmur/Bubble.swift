@@ -20,7 +20,7 @@ struct VoiceMeter {
 @MainActor @Observable
 final class Bubble {
     enum Phase: Equatable {
-        case idle, recording, transcribing, submitQueued, notice(String)
+        case idle, recording, transcribing, submitting, notice(String)
     }
 
     private(set) var phase: Phase = .idle
@@ -100,11 +100,10 @@ struct BubbleView: View {
                     .font(.system(size: 12, weight: .medium).monospacedDigit())
                     .foregroundStyle(.white.opacity(0.88))
                     .frame(width: 34, alignment: .trailing)
-            case .transcribing, .submitQueued:
-                Text(bubble.phase == .submitQueued ? "Submit queued" : "Transcribing…")
-                    .font(.system(size: 11.5, weight: .medium))
-                    .lineLimit(1).minimumScaleFactor(0.9)
-                    .accessibilityLabel(bubble.phase == .submitQueued ? "Transcribing, submit queued" : "Transcribing")
+            case .transcribing, .submitting:
+                ProgressView().controlSize(.small).accessibilityHidden(true)
+                Text(bubble.phase == .submitting ? "Submitting…" : "Transcribing…")
+                    .fixedSize()
             case .notice(let message):
                 Text(message)
             case .idle:
@@ -113,8 +112,9 @@ struct BubbleView: View {
         }
         .font(.system(size: 13, weight: .medium))
         .foregroundStyle(.white)
-        .padding(.horizontal, isNotice ? 18 : 6)
-        .frame(width: isNotice ? nil : 94, height: isNotice ? 46 : 36)
+        .padding(.horizontal, bubble.phase == .recording ? 12 : 18)
+        .frame(minWidth: isNotice ? nil : (bubble.phase == .recording ? 94 : 150))
+        .frame(height: bubble.phase == .recording ? 36 : 40)
         .background(Color(white: 0.07).opacity(0.97), in: Capsule())
         .overlay(Capsule().strokeBorder(.white.opacity(0.16)))
         .shadow(color: .black.opacity(0.24), radius: 8, y: 3)

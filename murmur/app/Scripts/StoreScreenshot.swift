@@ -38,7 +38,7 @@ struct StoreScreenshot {
                         Text("Murmur").font(.system(size: 32, weight: .semibold))
                     }
                     Text("Speak where\nyou ").foregroundColor(.white) + Text("type.").italic().foregroundColor(accent)
-                    Text("Tap Fn to record. Tap once to paste, or twice to paste and press Return.")
+                    Text("Tap Fn to record. Finish with Fn to paste, or Shift + Fn to paste and press Return.")
                         .font(.system(size: 26)).foregroundStyle(.white.opacity(0.86)).lineSpacing(5)
                     Text("Dictate into notes, messages and documents.")
                         .font(.system(size: 19)).foregroundStyle(accent)

@@ -2,7 +2,7 @@
 
 A macOS 14+ menu bar app for tap-to-toggle dictation. Tap **Fn**, speak, then tap **Fn** again. The bottom-center bubble shows live microphone levels in a compact, stationary meter. Murmur sends the recording to OpenAI, copies the result, and presses ⌘V in the destination app. The meter displays elapsed time. At ten minutes recording stops automatically and the result is copied without pasting or submitting. A single stop tap pastes immediately when transcription finishes.
 
-To **paste and submit**, tap Fn twice when you finish speaking. The second tap must land within two seconds of the stop tap. If transcription is still running, the bubble shows “Submit queued” and Murmur waits until after the paste to press Return once. If the text is already pasted, the second tap presses Return. The destination app decides what Return does, which may be inserting a newline.
+To **paste and submit**, hold **Shift** and tap **Fn** when you finish speaking. The bubble shows “Transcribing…” and then “Submitting…” as Murmur pastes and presses Return once. The destination app decides whether Return sends a message or inserts a newline. Shift + Fn has no effect when idle or during transcription.
 
 Press **Esc** during recording to discard the audio, or during transcription to cancel the request and any queued Return. Murmur observes Escape without intercepting it. The frontmost app can respond to the same key. Cancellation cannot recall audio already sent or undo text already pasted.
 
@@ -28,9 +28,9 @@ The local build is ad hoc signed. macOS may ask for permissions again after you 
 1. If macOS also responds to Fn, choose **Do Nothing** for the Fn/Globe action under System Settings → Keyboard.
 2. Click the menu bar waveform to open Murmur. Choose **Set up OpenAI**, enter your OpenAI API key, allow transcription and save. Choose a model in the panel. The default is [gpt-transcribe](https://developers.openai.com/api/docs/guides/speech-to-text). OpenAI lists the other models as legacy.
 3. Allow Microphone for recording, Input Monitoring for the global Fn shortcut and Accessibility for paste and Return. Reopen the app if macOS requests it.
-4. Close the panel and click a text field. Tap Fn twice around a short phrase. The same panel offers recording, discard, model and permission controls. Use **OpenAI → Manage** to change your API key or withdraw consent.
+4. Close the panel and click a text field. Tap Fn, say a short phrase and tap Fn again. The same panel offers recording, discard, model and permission controls. Use **OpenAI → Manage** to change your API key or withdraw consent.
 
-Fn combinations and holds longer than 650 ms are ignored. If the frontmost app changes, secure input is active, or a key or mouse click intervenes, Murmur leaves the result on the clipboard for manual paste. The sandbox prevents direct inspection of another app’s text field. Programmatic focus changes within an app can go undetected. macOS cannot confirm whether a paste was accepted.
+Other Fn combinations and holds longer than 650 ms are ignored. If the frontmost app changes, secure input is active, or a key or mouse click intervenes, Murmur leaves the result on the clipboard for manual paste. The sandbox prevents direct inspection of another app’s text field. Programmatic focus changes within an app can go undetected. macOS cannot confirm whether a paste was accepted.
 
 ## Data and limits
 
