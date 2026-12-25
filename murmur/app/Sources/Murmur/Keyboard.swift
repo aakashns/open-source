@@ -1,4 +1,5 @@
 import AppKit
+import OSLog
 import Carbon.HIToolbox
 
 struct FnTap {
@@ -60,6 +61,11 @@ final class Keyboard {
             return
         }
         guard type == .flagsChanged else {
+            // A duplicate key-down for the Fn modifier is part of the gesture.
+            // Only flagsChanged generates taps. Never reset a real edit or click.
+            if type == .keyDown && event.getIntegerValueField(.keyboardEventKeycode) == kVK_Function {
+                return
+            }
             if event.getIntegerValueField(.eventSourceUserData) != Self.ownEvent {
                 tap.cancel()
                 inputRevision &+= 1
@@ -102,33 +108,51 @@ struct PasteTarget {
         revision = keyboard.inputRevision
     }
 
-    func deliver(_ text: String, copyOnly: Bool = false) throws -> Bool {
+    enum Block: String {
+        case limit = "10-minute limit reached"
+        case focus = "Active app changed"
+        case input = "Keyboard or mouse input detected"
+        case monitoring = "Input monitoring paused"
+        case secure = "Secure input active"
+        case permission = "Accessibility permission needed"
+        case event = "Couldn’t create keystroke"
+    }
+
+    func deliver(_ text: String, copyOnly: Bool = false) throws -> Block? {
         let board = NSPasteboard.general
         board.clearContents()
         guard board.setString(text, forType: .string) else { throw PasteError() }
-        return !copyOnly && postKey(kVK_ANSI_V, flags: .maskCommand)
+        return copyOnly ? .limit : postKey(kVK_ANSI_V, flags: .maskCommand)
     }
 
-    func submit() -> Bool {
+    func submit() -> Block? {
         return postKey(kVK_Return, flags: [])
     }
 
     // Recheck the destination for each keystroke, including a delayed Return.
-    private func postKey(_ code: Int, flags: CGEventFlags) -> Bool {
+    private func postKey(_ code: Int, flags: CGEventFlags) -> Block? {
+        func blocked(_ reason: Block) -> Block {
+            // Only a fixed category, never the key, the app name or the transcript.
+            Logger(subsystem: "sh.aak.murmur", category: "Delivery")
+                .notice("Delivery skipped: \(reason.rawValue, privacy: .public)")
+            return reason
+        }
         guard let app, app != NSRunningApplication.current, !app.isTerminated,
-              NSWorkspace.shared.frontmostApplication == app,
-              keyboard.isActive, keyboard.inputRevision == revision, !IsSecureEventInputEnabled(),
-              CGPreflightPostEventAccess() else { return false }
+              NSWorkspace.shared.frontmostApplication == app else { return blocked(.focus) }
+        guard keyboard.isActive else { return blocked(.monitoring) }
+        guard keyboard.inputRevision == revision else { return blocked(.input) }
+        guard !IsSecureEventInputEnabled() else { return blocked(.secure) }
+        guard CGPreflightPostEventAccess() else { return blocked(.permission) }
         guard let down = CGEvent(keyboardEventSource: nil, virtualKey: CGKeyCode(code), keyDown: true),
               let up = CGEvent(keyboardEventSource: nil, virtualKey: CGKeyCode(code), keyDown: false)
-        else { return false }
+        else { return blocked(.event) }
         down.setIntegerValueField(.eventSourceUserData, value: Keyboard.ownEvent)
         up.setIntegerValueField(.eventSourceUserData, value: Keyboard.ownEvent)
         down.flags = flags
         up.flags = flags
         down.postToPid(app.processIdentifier)
         up.postToPid(app.processIdentifier)
-        return true
+        return nil
     }
 
     private struct PasteError: LocalizedError {
