@@ -20,7 +20,7 @@ struct StoreScreenshot {
         bubble.seconds = 42
         for _ in 0..<12 { bubble.meter.sample(0.73) }
 
-        let controls = ControlPanel(setup: setup, toggle: {}, discard: {}, configure: {}, quit: {})
+        let controls = ControlPanel(setup: setup, toggle: {}, discard: {}, configure: {}, quit: {}, resumeSetup: {})
             .background(Color(white: 0.155))
             .clipShape(RoundedRectangle(cornerRadius: 15))
             .overlay(RoundedRectangle(cornerRadius: 15).stroke(.white.opacity(0.16)))

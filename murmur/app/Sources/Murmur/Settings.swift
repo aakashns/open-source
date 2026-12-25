@@ -1,5 +1,6 @@
 import SwiftUI
 import AVFoundation
+import IOKit.hidsystem
 
 @Observable @MainActor
 final class Setup {
@@ -19,7 +20,30 @@ final class Setup {
     enum Activity { case idle, recording, transcribing }
     var activity: Activity = .idle
     var connected: Bool { hasKey && allowOpenAI }
-    var permissionsGranted: Bool { microphone == .authorized && listening && accessibility }
+
+    enum Permission: String {
+        case microphone = "Microphone"
+        case accessibility = "Accessibility"
+        case input = "Input Monitoring"
+
+        var explanation: String {
+            switch self {
+            case .microphone: "Murmur records your voice only when you start dictation."
+            case .accessibility: "Murmur uses ⌘V to paste your transcript.\nShift + Fn also presses Return."
+            case .input: "This Mac needs separate permission for Murmur to detect Fn and Escape across apps."
+            }
+        }
+    }
+
+    // Accessibility can cover both posting and listening. Only offer a separate
+    // request when the system still denies listening after granting posting.
+    var nextPermission: Permission? {
+        if microphone != .authorized { return .microphone }
+        if !accessibility { return .accessibility }
+        if !listening { return .input }
+        return nil
+    }
+    var permissionsGranted: Bool { nextPermission == nil }
     var ready: Bool { connected && permissionsGranted }
 
     func checkKey() {
@@ -37,24 +61,24 @@ final class Setup {
         accessibility = CGPreflightPostEventAccess()
     }
 
-    func requestMicrophone() {
-        if microphone == .notDetermined {
-            Task {
-                _ = await AVCaptureDevice.requestAccess(for: .audio)
-                refresh()
-            }
-        } else {
-            openPrivacy("Microphone")
-        }
-    }
-
-    func requestListening() {
-        if !CGRequestListenEventAccess() { openPrivacy("ListenEvent") }
+    func request(_ permission: Permission) {
         refresh()
-    }
-
-    func requestAccessibility() {
-        if !CGRequestPostEventAccess() { openPrivacy("Accessibility") }
+        guard permission == nextPermission else { return }
+        switch permission {
+        case .microphone:
+            if microphone == .notDetermined {
+                Task {
+                    _ = await AVCaptureDevice.requestAccess(for: .audio)
+                    refresh()
+                }
+            } else {
+                openPrivacy("Microphone")
+            }
+        case .accessibility:
+            if !CGRequestPostEventAccess() { openPrivacy("Accessibility") }
+        case .input:
+            if !IOHIDRequestAccess(kIOHIDRequestTypeListenEvent) { openPrivacy("ListenEvent") }
+        }
         refresh()
     }
 
@@ -80,12 +104,103 @@ private struct PrimaryButton: ButtonStyle {
     }
 }
 
+private struct SetupMark: View {
+    let done: Bool
+
+    var body: some View {
+        Image(systemName: done ? "checkmark.circle.fill" : "exclamationmark.triangle.fill")
+            .symbolRenderingMode(.monochrome)
+            .foregroundStyle(done ? Color.green : Color.red)
+            .accessibilityLabel(done ? "Complete" : "Pending")
+    }
+}
+
+private struct PermissionChecklist: View {
+    let setup: Setup
+
+    var body: some View {
+        VStack(spacing: 10) {
+            entry("Microphone", done: setup.microphone == .authorized)
+            entry("Accessibility", done: setup.accessibility)
+            if setup.accessibility {
+                entry(setup.listening ? "Keyboard shortcuts" : "Input Monitoring", done: setup.listening)
+            }
+        }.padding(.vertical, 12)
+    }
+
+    private func entry(_ title: String, done: Bool) -> some View {
+        HStack(spacing: 9) {
+            Text(title).fontWeight(.medium)
+            Spacer()
+            Text(done ? "Allowed" : "Pending").foregroundStyle(.secondary)
+            SetupMark(done: done).frame(width: 16)
+        }.accessibilityElement(children: .combine)
+    }
+}
+
+struct PermissionGuide: View {
+    let setup: Setup
+    let request: (Setup.Permission) -> Void
+
+    static func appProvider() -> NSItemProvider {
+        NSItemProvider(object: Bundle.main.bundleURL as NSURL)
+    }
+
+    var body: some View {
+        VStack(spacing: 16) {
+            if let step = setup.nextPermission {
+                let microphone = step == .microphone
+                let prompt = microphone && setup.microphone == .notDetermined
+                if microphone {
+                    Image(systemName: "mic.fill").font(.system(size: 30))
+                        .frame(width: 64, height: 64).background(.white.opacity(0.08), in: Circle())
+                } else {
+                    Image(nsImage: NSApp.applicationIconImage)
+                        .resizable().frame(width: 74, height: 74)
+                        .onDrag { Self.appProvider() }
+                        .accessibilityLabel("Drag Murmur to " + step.rawValue)
+                        .help("Drag Murmur into the list in System Settings")
+                }
+                VStack(spacing: 8) {
+                    Text("Allow " + step.rawValue).font(.system(size: 22, weight: .semibold))
+                    Text(step.explanation).foregroundStyle(.secondary)
+                }
+                PermissionChecklist(setup: setup).grouped()
+                if !microphone {
+                    VStack(spacing: 6) {
+                        Text("Turn on Murmur in " + step.rawValue + ".").fontWeight(.medium)
+                        Text("If Murmur is missing, drag the icon above into the list, or click + and choose Murmur in Applications.")
+                            .foregroundStyle(.secondary)
+                        Text("If asked, choose Quit & Reopen.").foregroundStyle(.secondary)
+                    }
+                    .frame(maxWidth: .infinity)
+                } else if !prompt {
+                    Text("Turn on Murmur under Microphone in System Settings.")
+                }
+                Button { request(step) } label: {
+                    Text(prompt ? "Allow Microphone" : "Open " + step.rawValue + " Settings")
+                        .frame(maxWidth: .infinity)
+                }.buttonStyle(PrimaryButton())
+            } else {
+                HStack {
+                    SetupMark(done: true)
+                    Text("Ready to dictate")
+                }
+            }
+        }
+        .multilineTextAlignment(.center).lineSpacing(2)
+        .padding(22).frame(width: panelWidth).fixedSize(horizontal: false, vertical: true)
+        .foregroundStyle(.white).background(Color(white: 0.063)).environment(\.colorScheme, .dark)
+    }
+}
+
 struct ControlPanel: View {
     let setup: Setup
     let toggle: () -> Void
     let discard: () -> Void
     let configure: () -> Void
     let quit: () -> Void
+    let resumeSetup: () -> Void
     @AppStorage(Model.preference) private var model = Model.transcribe
     @State private var showPermissions = false
 
@@ -95,7 +210,10 @@ struct ControlPanel: View {
                 Image(nsImage: NSApp.applicationIconImage).resizable().frame(width: 38, height: 38)
                 Text("Murmur").font(.system(size: 21, weight: .semibold)).tracking(-0.7)
                 Spacer()
-                Text(status).font(.system(size: 12, weight: .medium)).foregroundStyle(.secondary)
+                HStack(spacing: 5) {
+                    if setup.activity == .idle { SetupMark(done: setup.ready) }
+                    Text(status).foregroundStyle(.secondary)
+                }.font(.system(size: 12, weight: .medium))
             }
             if setup.activity == .transcribing {
                 HStack {
@@ -125,7 +243,10 @@ struct ControlPanel: View {
                 Button(action: configure) {
                     HStack(spacing: 12) {
                         VStack(alignment: .leading, spacing: 6) {
-                            Text("Set up OpenAI").font(.system(size: 25, weight: .semibold)).tracking(-0.8)
+                            HStack {
+                                SetupMark(done: false)
+                                Text("Set up OpenAI").font(.system(size: 23, weight: .semibold)).tracking(-0.8)
+                            }
                             Text(setup.hasKey ? "Allow transcription to start dictating." : "Add your API key to start dictating.")
                                 .font(.system(size: 13)).foregroundStyle(.black.opacity(0.72))
                         }
@@ -135,14 +256,16 @@ struct ControlPanel: View {
                     .foregroundStyle(.black).padding(16).background(.white, in: RoundedRectangle(cornerRadius: 17))
                 }
             } else {
-                Text("Allow the permissions below to start dictating.")
-                    .frame(maxWidth: .infinity, alignment: .leading)
+                Button(action: resumeSetup) {
+                    Text("Continue setup").frame(maxWidth: .infinity)
+                }.buttonStyle(PrimaryButton())
             }
 
             VStack(spacing: 0) {
                 if setup.connected {
                     Button(action: configure) {
                         row("OpenAI", icon: "key") {
+                            SetupMark(done: true)
                             Text("Manage").foregroundStyle(.secondary)
                             Image(systemName: "chevron.right").font(.caption).foregroundStyle(.secondary)
                         }
@@ -165,26 +288,24 @@ struct ControlPanel: View {
                 }
             }.disabled(setup.activity != .idle).grouped()
 
-            VStack(spacing: 0) {
-                if setup.permissionsGranted {
+            if setup.permissionsGranted {
+                VStack(spacing: 0) {
                     Button { showPermissions.toggle() } label: {
                         row("Permissions", icon: "lock") {
+                            SetupMark(done: true)
                             Text("All allowed").foregroundStyle(.secondary)
                             Image(systemName: showPermissions ? "chevron.up" : "chevron.down")
                                 .font(.caption).foregroundStyle(.secondary)
                         }
                     }
-                }
-                if !setup.permissionsGranted || showPermissions {
-                    if setup.permissionsGranted { Divider() }
-                    permission("Microphone", "mic", "Record your voice", setup.microphone == .authorized,
-                               setup.microphone == .notDetermined ? "Allow" : "Settings", setup.requestMicrophone)
-                    Divider()
-                    permission("Input Monitoring", "keyboard", "Detect Fn taps", setup.listening, "Allow", setup.requestListening)
-                    Divider()
-                    permission("Accessibility", "text.cursor", "Paste and press Return", setup.accessibility, "Allow", setup.requestAccessibility)
-                }
-            }.grouped()
+                    if showPermissions {
+                        Divider()
+                        PermissionChecklist(setup: setup)
+                    }
+                }.grouped()
+            } else {
+                PermissionChecklist(setup: setup).grouped()
+            }
             HStack(spacing: 18) {
                 Link("Support", destination: support)
                 Link("Privacy", destination: privacy)
@@ -229,26 +350,6 @@ struct ControlPanel: View {
             detail()
         }.frame(height: 43).contentShape(Rectangle())
     }
-
-    private func permission(_ title: String, _ icon: String, _ usage: String, _ granted: Bool,
-                            _ actionName: String, _ action: @escaping () -> Void) -> some View {
-        HStack(spacing: 9) {
-            Image(systemName: icon).frame(width: 17).foregroundStyle(.secondary)
-            VStack(alignment: .leading, spacing: 2) {
-                Text(title).fontWeight(.medium)
-                Text(usage).font(.system(size: 11)).foregroundStyle(.secondary)
-            }
-            Spacer()
-            if granted {
-                Image(systemName: "checkmark.circle.fill").accessibilityLabel("Allowed")
-            } else {
-                Button(action: action) {
-                    Text(actionName).font(.system(size: 12, weight: .medium))
-                        .padding(.horizontal, 12).padding(.vertical, 6).background(.white.opacity(0.12), in: Capsule())
-                }.accessibilityLabel("Allow " + title)
-            }
-        }.frame(height: 52)
-    }
 }
 
 private extension View {
@@ -278,8 +379,12 @@ struct OpenAISetup: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 18) {
-            Text(setup.hasKey ? "OpenAI settings" : "Set up OpenAI")
-                .font(.system(size: 26, weight: .semibold)).tracking(-0.7)
+            HStack {
+                Text(setup.hasKey ? "OpenAI settings" : "Set up OpenAI")
+                    .font(.system(size: 26, weight: .semibold)).tracking(-0.7)
+                Spacer()
+                SetupMark(done: setup.connected).font(.title3)
+            }
             VStack(alignment: .leading, spacing: 9) {
                 HStack {
                     Text("OpenAI API key").fontWeight(.semibold)
