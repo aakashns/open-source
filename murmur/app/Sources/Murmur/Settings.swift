@@ -117,8 +117,8 @@ struct ControlPanel: View {
                     Button("Discard recording  ·  Esc", action: discard)
                 } else {
                     VStack(spacing: 9) {
-                        shortcut("Stop and paste", count: 1)
-                        shortcut("Paste and press Return", count: 2)
+                        shortcut("Stop and paste")
+                        shortcut("Paste and press Return", shift: true)
                     }
                 }
             } else if !setup.connected {
@@ -205,19 +205,20 @@ struct ControlPanel: View {
         }
     }
 
-    private func keycap(inverted: Bool = false) -> some View {
-        Text("Fn").font(.system(size: 11, weight: .semibold)).frame(width: 28, height: 21)
+    private func keycap(_ label: String = "Fn", inverted: Bool = false) -> some View {
+        Text(label).font(.system(size: 11, weight: .semibold)).padding(.horizontal, 7).frame(minWidth: 28, minHeight: 21)
             .background((inverted ? Color.black : .white).opacity(0.09), in: RoundedRectangle(cornerRadius: 5))
             .overlay(RoundedRectangle(cornerRadius: 5).strokeBorder(.primary.opacity(0.13)))
     }
 
-    private func shortcut(_ title: String, count: Int) -> some View {
+    private func shortcut(_ title: String, shift: Bool = false) -> some View {
         HStack(spacing: 5) {
             Text(title).foregroundStyle(.secondary)
             Spacer()
-            ForEach(0..<count, id: \.self) { _ in keycap() }
+            if shift { keycap("Shift") }
+            keycap()
         }.padding(.horizontal, 6)
-            .help(count == 2 ? "Tap twice within two seconds when you finish speaking." : "Tap once when you finish speaking.")
+            .help(shift ? "Hold Shift and tap Fn to finish and press Return after pasting." : "Tap once when you finish speaking.")
     }
 
     private func row(_ name: String, icon: String, @ViewBuilder detail: () -> some View) -> some View {

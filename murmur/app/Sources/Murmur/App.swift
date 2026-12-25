@@ -12,7 +12,6 @@ final class App: NSObject, NSApplicationDelegate, NSWindowDelegate {
     private var item: NSStatusItem!
     private var recorder: Recorder?
     private var metering: Task<Void, Never>?
-    private var submission: SubmitGesture?
     private var upload: Task<Void, Never>?
     private var permissionCheck: Task<Void, Never>?
 
@@ -35,7 +34,6 @@ final class App: NSObject, NSApplicationDelegate, NSWindowDelegate {
             guard let self else { return }
             // Stop the in-flight task before its continuation can change the clipboard.
             if recorder != nil || upload != nil { cancel() }
-            else { submission = nil }
         }
         setup.checkKey()
         checkPermissions()
@@ -60,7 +58,7 @@ final class App: NSObject, NSApplicationDelegate, NSWindowDelegate {
     private func checkPermissions() {
         setup.refresh()
         if setup.listening {
-            keyboard.start { [weak self] time in self?.fnTapped(at: time) }
+            keyboard.start { [weak self] action in self?.fnTapped(action) }
         } else {
             keyboard.stop()
         }
@@ -154,24 +152,22 @@ final class App: NSObject, NSApplicationDelegate, NSWindowDelegate {
         item.button?.toolTip = recorder != nil ? "Stop and Transcribe" : (upload != nil ? "Transcribing…" : "Murmur")
     }
 
-    private func fnTapped(at time: TimeInterval) {
-        guard editor?.isKeyWindow != true else { return }
+    private func fnTapped(_ action: DictationShortcut) {
+        guard editor?.isKeyWindow != true, upload == nil else { return }
         if panel.isShown && setup.ready { panel.performClose(nil) }
-        if submission?.consumeTap(at: time) == true {
-            if bubble.phase == .transcribing { bubble.show(.submitQueued) }
-            return
+        switch action {
+        case .toggle: toggle()
+        case .pasteAndReturn:
+            if let recorder { stop(recorder, submit: true) }
         }
-        if recorder != nil { submission = SubmitGesture(stoppedAt: time) }
-        toggle()
     }
 
-    @objc private func toggle() {
+    private func toggle() {
         guard upload == nil else { return }
         if let recorder {
             stop(recorder)
             return
         }
-        submission = nil
         setup.refresh()
         guard setup.ready else {
             showPanel()
@@ -204,25 +200,22 @@ final class App: NSObject, NSApplicationDelegate, NSWindowDelegate {
         }
     }
 
-    private func stop(_ recording: Recorder, atLimit: Bool = false) {
+    private func stop(_ recording: Recorder, atLimit: Bool = false, submit: Bool = false) {
         metering?.cancel()
         recorder = nil
         guard setup.allowOpenAI else {
             recording.discard()
-            submission = nil
             bubble.show(.notice("Recording discarded. OpenAI access is off."))
             updateIcon()
             return
         }
         // At the limit the user may be away or in an unrelated app.
         let copyOnly = atLimit || (!recording.isRecording && recording.reachedLimit)
-        if copyOnly { submission = nil }
         let target = PasteTarget(keyboard: keyboard)
         bubble.show(.transcribing)
         do {
             let audio = try recording.finish()
             guard let key = try Keychain.read() else {
-                submission = nil
                 setup.checkKey()
                 bubble.show(.idle)
                 showPanel()
@@ -236,35 +229,35 @@ final class App: NSObject, NSApplicationDelegate, NSWindowDelegate {
                     let text = try await Transcription.send(audio: audio, key: key, model: model)
                     guard !Task.isCancelled else { return }
                     if let reason = try target.deliver(text, copyOnly: copyOnly) {
-                        submission = nil
                         bubble.show(.notice("\(reason.rawValue). Copied · ⌘V to paste"))
+                    } else if submit {
+                        bubble.show(.submitting)
+                        // Escape cancels the task during this pause. Recheck the
+                        // destination before Return, even after a successful paste.
+                        try await Task.sleep(for: .milliseconds(300))
+                        try Task.checkCancellation()
+                        if let reason = target.submit() {
+                            bubble.show(.notice("\(reason.rawValue). Return skipped."))
+                        } else {
+                            bubble.show(.idle)
+                        }
                     } else {
                         bubble.show(.idle)
-                        // Give the destination time to process ⌘V before sending Return.
-                        try await Task.sleep(for: .milliseconds(180))
-                        submission?.didPaste { [weak self] in
-                            if let reason = target.submit() {
-                                self?.bubble.show(.notice("\(reason.rawValue). Return skipped."))
-                            }
-                        }
                     }
                 } catch {
                     guard !Task.isCancelled else { return }
-                    submission = nil
                     bubble.show(.notice(error.localizedDescription))
                 }
                 upload = nil
                 updateIcon()
             }
         } catch {
-            submission = nil
             bubble.show(.notice(error.localizedDescription))
         }
         updateIcon()
     }
 
     @objc private func cancel() {
-        submission = nil
         metering?.cancel()
         recorder?.discard()
         recorder = nil

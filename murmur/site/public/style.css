@@ -68,7 +68,10 @@ footer a:hover{text-decoration:underline}
 .wave i:nth-child(4){height:22px}
 .wave i:nth-child(5){height:13px}
 .wave i:nth-child(6){height:17.5px}
-.transcribing{height:36px;width:94px;font:500 11.5px -apple-system,BlinkMacSystemFont,sans-serif}
+.transcribing{height:40px;min-width:150px;padding:0 18px;gap:8px;font:500 13px -apple-system,BlinkMacSystemFont,sans-serif}
+.transcribing::before{content:"";width:12px;height:12px;border:2px solid #777;border-top-color:#fff;border-radius:50%;animation:spin .8s linear infinite}
+@keyframes spin{to{transform:rotate(360deg)}}
+@media(prefers-reduced-motion:reduce){.transcribing::before{animation:none}}
 [data-phase="idle"] .pill,[data-phase="record"] .pill,[data-phase="stop"] .pill,[data-phase="process"] .transcribing,
 [data-phase="start"] kbd,[data-phase="down"] kbd,[data-phase="stop"] kbd{visibility:visible}
 [data-phase="stop"] kbd{margin-right:180px}

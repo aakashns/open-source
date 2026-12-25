@@ -2,23 +2,41 @@ import AppKit
 import OSLog
 import Carbon.HIToolbox
 
+enum DictationShortcut: Equatable {
+    case toggle, pasteAndReturn
+}
+
 struct FnTap {
     private var pressedAt: TimeInterval?
+    private var shifted = false
 
-    mutating func cancel() { pressedAt = nil }
+    mutating func cancel() {
+        pressedAt = nil
+        shifted = false
+    }
 
-    mutating func flagsChanged(isFnKey: Bool, down: Bool, otherModifiers: Bool, time: TimeInterval) -> Bool {
-        guard isFnKey, !otherModifiers else {
+    mutating func flagsChanged(key: Int64, flags: CGEventFlags, time: TimeInterval) -> DictationShortcut? {
+        guard flags.isDisjoint(with: [.maskCommand, .maskAlternate, .maskControl]) else {
             cancel()
-            return false
+            return nil
         }
-        if down {
-            pressedAt = time
-            return false
+        if key == kVK_Shift || key == kVK_RightShift {
+            // The two keys can be released in either order.
+            if pressedAt != nil && flags.contains(.maskShift) { shifted = true }
+            return nil
+        }
+        guard key == kVK_Function else {
+            cancel()
+            return nil
+        }
+        if flags.contains(.maskSecondaryFn) {
+            if pressedAt == nil { pressedAt = time }
+            shifted = shifted || flags.contains(.maskShift)
+            return nil
         }
         defer { cancel() }
-        guard let start = pressedAt else { return false }
-        return (0...0.65).contains(time - start)
+        guard let start = pressedAt, (0...0.65).contains(time - start) else { return nil }
+        return shifted ? .pasteAndReturn : .toggle
     }
 }
 
@@ -28,13 +46,13 @@ final class Keyboard {
     var onEscape: (() -> Void)?
     var isActive: Bool { monitor.map { CGEvent.tapIsEnabled(tap: $0) } ?? false }
     private var tap = FnTap()
-    private var toggle: ((TimeInterval) -> Void)?
+    private var toggle: ((DictationShortcut) -> Void)?
     private(set) var inputRevision: UInt64 = 0
     static let ownEvent: Int64 = 0x4D55524D5552
 
-    // Observe Fn, Escape and intervening input without reading typed text.
+    // Observe Fn, Shift, Escape and intervening input without reading typed text.
     // The tap stays listen-only, so shortcuts still reach the active app.
-    func start(_ toggle: @escaping @MainActor (TimeInterval) -> Void) {
+    func start(_ toggle: @escaping @MainActor (DictationShortcut) -> Void) {
         guard monitor == nil else { return }
         let types: [CGEventType] = [.flagsChanged, .keyDown, .leftMouseDown, .rightMouseDown, .otherMouseDown]
         let mask = types.reduce(CGEventMask(0)) { $0 | (CGEventMask(1) << $1.rawValue) }
@@ -79,12 +97,10 @@ final class Keyboard {
             return
         }
         let time = Double(event.timestamp) / 1_000_000_000
-        if tap.flagsChanged(isFnKey: event.getIntegerValueField(.keyboardEventKeycode) == kVK_Function,
-                            down: event.flags.contains(.maskSecondaryFn),
-                            otherModifiers: !event.flags.isDisjoint(with: [.maskCommand, .maskAlternate, .maskControl, .maskShift]),
-                            time: time) {
+        if let action = tap.flagsChanged(key: event.getIntegerValueField(.keyboardEventKeycode),
+                                         flags: event.flags, time: time) {
             // Keep capture and network setup outside the event tap callback.
-            Task { @MainActor in self.toggle?(time) }
+            Task { @MainActor in self.toggle?(action) }
         }
     }
 

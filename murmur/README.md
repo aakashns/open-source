@@ -1,6 +1,6 @@
 # Murmur
 
-Free, open source dictation for macOS 14 and later. Tap Fn, speak, then tap once to paste or twice to paste and press Return. Setup requires an OpenAI API key. API charges may apply.
+Free, open source dictation for macOS 14 and later. Tap Fn, speak, then finish with Fn to paste or Shift + Fn to paste and press Return. Setup requires an OpenAI API key. API charges may apply.
 
 - [Build and run the Mac app](app/)
 - [Website and support](https://murmur.aak.sh/)

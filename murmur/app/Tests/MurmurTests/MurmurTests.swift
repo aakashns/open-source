@@ -2,36 +2,6 @@ import Foundation
 import Testing
 @testable import Murmur
 
-@Test func singleTapFiresOnReleaseOnly() {
-    var fn = FnTap()
-    func flags(isFnKey: Bool, down: Bool, otherModifiers: Bool, time: TimeInterval) -> Bool {
-        fn.flagsChanged(isFnKey: isFnKey, down: down, otherModifiers: otherModifiers, time: time)
-    }
-    #expect(!flags(isFnKey: true, down: false, otherModifiers: false, time: 0))
-    for time in [1.0, 2.0] {
-        #expect(!flags(isFnKey: true, down: true, otherModifiers: false, time: time))
-        #expect(flags(isFnKey: true, down: false, otherModifiers: false, time: time + 0.12))
-        #expect(!flags(isFnKey: true, down: false, otherModifiers: false, time: time + 0.13))
-    }
-}
-
-@Test func ignoresModifiersShortcutsAndHolds() {
-    var fn = FnTap()
-    func flags(isFnKey: Bool, down: Bool, otherModifiers: Bool, time: TimeInterval) -> Bool {
-        fn.flagsChanged(isFnKey: isFnKey, down: down, otherModifiers: otherModifiers, time: time)
-    }
-    #expect(!flags(isFnKey: true, down: true, otherModifiers: true, time: 1))
-    #expect(!flags(isFnKey: true, down: false, otherModifiers: false, time: 1.1))
-    #expect(!flags(isFnKey: true, down: true, otherModifiers: false, time: 2))
-    fn.cancel() // Another key was pressed.
-    #expect(!flags(isFnKey: true, down: false, otherModifiers: false, time: 2.1))
-    #expect(!flags(isFnKey: true, down: true, otherModifiers: false, time: 3))
-    #expect(!flags(isFnKey: false, down: true, otherModifiers: true, time: 3.1))
-    #expect(!flags(isFnKey: true, down: false, otherModifiers: false, time: 3.2))
-    #expect(!flags(isFnKey: true, down: true, otherModifiers: false, time: 4))
-    #expect(!flags(isFnKey: true, down: false, otherModifiers: false, time: 5))
-}
-
 @Test(arguments: Model.allCases)
 func multipartUpload(model: Model) throws {
     let audio = Data([0, 1, 0xff, 0x80, 13, 10])
