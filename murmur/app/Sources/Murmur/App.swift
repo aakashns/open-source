@@ -8,12 +8,14 @@ final class App: NSObject, NSApplicationDelegate, NSWindowDelegate {
     private let bubble = Bubble()
     private let panel = NSPopover()
     private var editor: NSWindow?
+    private var guide: NSPanel?
     private var destination: NSRunningApplication?
     private var item: NSStatusItem!
     private var recorder: Recorder?
     private var metering: Task<Void, Never>?
     private var upload: Task<Void, Never>?
     private var permissionCheck: Task<Void, Never>?
+    private var pendingPopover: Task<Void, Never>?
 
     static func main() {
         let app = NSApplication.shared
@@ -37,7 +39,7 @@ final class App: NSObject, NSApplicationDelegate, NSWindowDelegate {
         }
         setup.checkKey()
         checkPermissions()
-        if !setup.ready { showPanel() }
+        if !setup.ready { showSetup() }
         let center = NSWorkspace.shared.notificationCenter
         for name in [NSWorkspace.willSleepNotification, NSWorkspace.sessionDidResignActiveNotification] {
             center.addObserver(self, selector: #selector(cancel), name: name, object: nil)
@@ -57,7 +59,7 @@ final class App: NSObject, NSApplicationDelegate, NSWindowDelegate {
 
     private func checkPermissions() {
         setup.refresh()
-        if setup.listening {
+        if setup.ready {
             keyboard.start { [weak self] action in self?.fnTapped(action) }
         } else {
             keyboard.stop()
@@ -66,17 +68,39 @@ final class App: NSObject, NSApplicationDelegate, NSWindowDelegate {
 
     @objc private func togglePanel() {
         if panel.isShown { panel.performClose(nil) }
-        else { showPanel() }
+        else { showPanel(fromMenu: true) }
     }
 
-    private func showPanel() {
+    // After a Keychain dialog the status item may briefly have a placeholder
+    // window at the bottom of the screen. Never anchor a popover to that frame.
+    static func validAnchor(_ rect: NSRect, screen: NSRect, thickness: CGFloat) -> Bool {
+        !rect.isEmpty && screen.intersects(rect) && abs(rect.maxY - screen.maxY) <= thickness
+    }
+
+    private func showPanel(fromMenu: Bool = false, retries: Int = 12) {
+        pendingPopover?.cancel()
         if let editor, editor.isVisible {
             NSApp.activate(ignoringOtherApps: true)
             editor.makeKeyAndOrderFront(nil)
             return
         }
-        guard let button = item.button, !panel.isShown else { return }
         checkPermissions()
+        if !fromMenu && setup.connected && !setup.permissionsGranted && setup.activity == .idle {
+            showSetup()
+            return
+        }
+        if let guide { guide.close() }
+        guard let button = item.button, !panel.isShown else { return }
+        guard let window = button.window, let screen = window.screen,
+              Self.validAnchor(window.convertToScreen(button.convert(button.bounds, to: nil)),
+                               screen: screen.frame, thickness: NSStatusBar.system.thickness) else {
+            guard retries > 0 else { return }
+            pendingPopover = Task { [weak self] in
+                try? await Task.sleep(for: .milliseconds(80))
+                if !Task.isCancelled { self?.showPanel(fromMenu: fromMenu, retries: retries - 1) }
+            }
+            return
+        }
         let front = NSWorkspace.shared.frontmostApplication
         destination = front == .current ? nil : front
         panel.contentViewController = NSHostingController(rootView: ControlPanel(
@@ -87,16 +111,63 @@ final class App: NSObject, NSApplicationDelegate, NSWindowDelegate {
                 self?.cancel()
             },
             configure: { [weak self] in self?.showEditor() },
-            quit: { NSApp.terminate(nil) }
+            quit: { NSApp.terminate(nil) },
+            resumeSetup: { [weak self] in self?.showSetup() }
         ))
         panel.show(relativeTo: button.bounds, of: button, preferredEdge: .minY)
+        watchPermissions()
+    }
+
+    private func watchPermissions() {
         permissionCheck?.cancel()
         permissionCheck = Task { [weak self] in
-            while !Task.isCancelled, let self, panel.isShown || !setup.listening {
+            while !Task.isCancelled, let self, panel.isShown || guide != nil {
                 checkPermissions()
-                try? await Task.sleep(for: .seconds(1))
+                if let guide, setup.ready {
+                    guide.close()
+                    bubble.show(.notice("Murmur is ready · Tap Fn to dictate"))
+                    return
+                }
+                try? await Task.sleep(for: .milliseconds(750))
             }
         }
+    }
+
+    private func showSetup() {
+        panel.performClose(nil)
+        if !setup.connected {
+            showEditor()
+            return
+        }
+        if let guide {
+            NSApp.activate(ignoringOtherApps: true)
+            guide.makeKeyAndOrderFront(nil)
+            return
+        }
+        let window = NSPanel(contentRect: .zero, styleMask: [.titled, .closable],
+                             backing: .buffered, defer: false)
+        window.title = "Set up Murmur"
+        window.appearance = NSAppearance(named: .darkAqua)
+        window.isReleasedWhenClosed = false
+        window.hidesOnDeactivate = false
+        window.level = .floating
+        window.delegate = self
+        let view = NSHostingView(rootView: PermissionGuide(setup: setup) { [weak self, weak window] step in
+            guard let self, let window else { return }
+            // Leave the center of the display free for System Settings.
+            if !(step == .microphone && setup.microphone == .notDetermined),
+               let frame = window.screen?.visibleFrame {
+                window.setFrameOrigin(NSPoint(x: frame.minX + 16, y: frame.midY - window.frame.height / 2))
+            }
+            setup.request(step)
+        })
+        window.contentView = view
+        window.setContentSize(view.fittingSize)
+        window.center()
+        guide = window
+        NSApp.activate(ignoringOtherApps: true)
+        window.makeKeyAndOrderFront(nil)
+        watchPermissions()
     }
 
     private func toggleFromPanel() {
@@ -111,8 +182,11 @@ final class App: NSObject, NSApplicationDelegate, NSWindowDelegate {
     private func showEditor() {
         panel.performClose(nil)
         let view = OpenAISetup(setup: setup) { [weak self] in
-            self?.editor?.close()
-            self?.showPanel()
+            guard let self else { return }
+            editor?.close()
+            checkPermissions()
+            if setup.connected && !setup.ready { showSetup() }
+            else if setup.ready { showPanel() }
         }
         let window = NSWindow(contentViewController: NSHostingController(rootView: view))
         window.styleMask = [.titled, .closable]
@@ -127,7 +201,12 @@ final class App: NSObject, NSApplicationDelegate, NSWindowDelegate {
     }
 
     func windowWillClose(_ notification: Notification) {
-        if notification.object as? NSWindow === editor { editor = nil }
+        guard let window = notification.object as? NSWindow else { return }
+        if window === editor { editor = nil }
+        if window === guide {
+            permissionCheck?.cancel()
+            guide = nil
+        }
     }
 
     // Accessory apps need a responder-chain Edit menu for Command-V in the key field.
@@ -153,7 +232,7 @@ final class App: NSObject, NSApplicationDelegate, NSWindowDelegate {
     }
 
     private func fnTapped(_ action: DictationShortcut) {
-        guard editor?.isKeyWindow != true, upload == nil else { return }
+        guard editor == nil, guide == nil, upload == nil else { return }
         if panel.isShown && setup.ready { panel.performClose(nil) }
         switch action {
         case .toggle: toggle()
