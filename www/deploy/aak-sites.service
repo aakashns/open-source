@@ -4,7 +4,7 @@ Wants=aak-dui.service
 After=aak-dui.service
 
 [Service]
-WorkingDirectory=%h/prod/aak.sh
+WorkingDirectory=%h/prod/open-source
 ExecStart=/usr/bin/caddy run --config www/deploy/Caddyfile
 Restart=on-failure
 RestartSec=5

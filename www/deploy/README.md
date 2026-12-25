@@ -12,7 +12,7 @@ Run as the deployment user after the PR merges. Keep the production checkout
 on `main` and preview unmerged changes from a development checkout.
 
 ```sh
-cd ~/prod/aak.sh
+cd ~/prod/open-source
 test "$(git branch --show-current)" = main &&
   test -z "$(git status --porcelain)" &&
   git pull --ff-only origin main
@@ -69,8 +69,8 @@ The checks above verify the public and origin `no-store` headers.
    command above from the repo root.
 
    ```sh
-   git clone --branch main --single-branch --no-tags https://github.com/aakashns/aak.sh.git ~/prod/aak.sh
-   git -C ~/prod/aak.sh config pull.ff only
+   git clone --branch main --single-branch --no-tags https://github.com/aakashns/open-source.git ~/prod/open-source
+   git -C ~/prod/open-source config pull.ff only
    ```
 2. Create a remotely managed Cloudflare Tunnel. Save the token in
    `~/.config/aak-sites/tunnel-token` with mode 600. Route each exact hostname
