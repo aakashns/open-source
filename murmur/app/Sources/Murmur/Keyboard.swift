@@ -24,14 +24,15 @@ struct FnTap {
 @MainActor
 final class Keyboard {
     private var monitor: CFMachPort?
+    var onEscape: (() -> Void)?
     var isActive: Bool { monitor.map { CGEvent.tapIsEnabled(tap: $0) } ?? false }
     private var tap = FnTap()
     private var toggle: ((TimeInterval) -> Void)?
     private(set) var inputRevision: UInt64 = 0
     static let ownEvent: Int64 = 0x4D55524D5552
 
-    // Observe events without reading typed text. Check only modifier state and whether
-    // a key or click intervened, so a pending paste cannot follow a cursor move.
+    // Observe Fn, Escape and intervening input without reading typed text.
+    // The tap stays listen-only, so shortcuts still reach the active app.
     func start(_ toggle: @escaping @MainActor (TimeInterval) -> Void) {
         guard monitor == nil else { return }
         let types: [CGEventType] = [.flagsChanged, .keyDown, .leftMouseDown, .rightMouseDown, .otherMouseDown]
@@ -51,7 +52,7 @@ final class Keyboard {
         CGEvent.tapEnable(tap: port, enable: true)
     }
 
-    private func handle(_ type: CGEventType, _ event: CGEvent) {
+    func handle(_ type: CGEventType, _ event: CGEvent) {
         if type == .tapDisabledByTimeout || type == .tapDisabledByUserInput {
             tap.cancel()
             inputRevision &+= 1
@@ -62,6 +63,12 @@ final class Keyboard {
             if event.getIntegerValueField(.eventSourceUserData) != Self.ownEvent {
                 tap.cancel()
                 inputRevision &+= 1
+                if type == .keyDown,
+                   event.getIntegerValueField(.keyboardEventKeycode) == kVK_Escape,
+                   event.getIntegerValueField(.keyboardEventAutorepeat) == 0,
+                   event.flags.isDisjoint(with: [.maskCommand, .maskControl, .maskAlternate, .maskShift]) {
+                    onEscape?()
+                }
             }
             return
         }

@@ -31,6 +31,12 @@ final class App: NSObject, NSApplicationDelegate, NSWindowDelegate {
         panel.behavior = .transient
         panel.appearance = NSAppearance(named: .darkAqua)
         updateIcon()
+        keyboard.onEscape = { [weak self] in
+            guard let self else { return }
+            // Stop the in-flight task before its continuation can change the clipboard.
+            if recorder != nil || upload != nil { cancel() }
+            else { submission = nil }
+        }
         setup.checkKey()
         checkPermissions()
         if !setup.ready { showPanel() }
@@ -225,6 +231,7 @@ final class App: NSObject, NSApplicationDelegate, NSWindowDelegate {
             }
             let model = Model.selected
             upload = Task {
+                guard !Task.isCancelled else { return }
                 do {
                     let text = try await Transcription.send(audio: audio, key: key, model: model)
                     guard !Task.isCancelled else { return }

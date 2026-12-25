@@ -66,14 +66,12 @@ strong{color:white;font-weight:550}
 .wave i:nth-child(4){height:22px}
 .wave i:nth-child(5){height:13px}
 .wave i:nth-child(6){height:17.5px}
-.transcribing{height:46px;padding:0 18px;gap:12px;font-size:13px;font-weight:500}
-.transcribing i{width:15px;height:15px;border-radius:50%;border:2px solid #777;border-top-color:#fff;animation:spin .7s linear infinite}
+.transcribing{height:36px;width:94px;font:500 11.5px -apple-system,BlinkMacSystemFont,sans-serif}
 [data-phase="idle"] .pill,[data-phase="record"] .pill,[data-phase="stop"] .pill,[data-phase="process"] .transcribing,
 [data-phase="start"] kbd,[data-phase="down"] kbd,[data-phase="stop"] kbd{visibility:visible}
 [data-phase="stop"] kbd{margin-right:180px}
 [data-phase="down"] kbd,[data-phase="stop"] kbd{background:#fafafa;color:#111;transform:translateY(4px);box-shadow:0 1px 0 #111}
 [data-phase="pasted"] #words{animation:paste 1.1s ease-out}
-@keyframes spin{to{transform:rotate(360deg)}}
 @keyframes paste{from{background:#fff4}to{background:transparent}}
 @media(prefers-reduced-motion:reduce){.scene *{animation:none!important;transition:none!important}}
 .hero small{display:block;min-height:1.6em;margin-top:12px;color:#b1b1b1;font-size:.8rem}

@@ -4,6 +4,8 @@ A macOS 14+ menu bar app for tap-to-toggle dictation. Tap **Fn**, speak, then ta
 
 To **paste and submit**, tap Fn twice when you finish speaking. The second tap must land within two seconds of the stop tap. If transcription is still running, the bubble shows “Submit queued” and Murmur waits until after the paste to press Return once. If the text is already pasted, the second tap presses Return. The destination app decides what Return does, which may be inserting a newline.
 
+Press **Esc** during recording to discard the audio, or during transcription to cancel the request and any queued Return. Murmur observes Escape without intercepting it. The frontmost app can respond to the same key. Cancellation cannot recall audio already sent or undo text already pasted.
+
 ## First run
 
 1. If macOS also responds to Fn, choose **Do Nothing** for the Fn/Globe action under System Settings → Keyboard.

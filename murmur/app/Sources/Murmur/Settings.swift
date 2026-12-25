@@ -65,6 +65,7 @@ final class Setup {
     }
 }
 
+private let panelWidth: CGFloat = 358
 private let support = URL(string: "https://murmur.aak.sh/#support")!
 private let privacy = URL(string: "https://murmur.aak.sh/privacy/")!
 
@@ -101,7 +102,7 @@ struct ControlPanel: View {
                     ProgressView().controlSize(.small)
                     Text("Transcribing…")
                     Spacer()
-                    Button("Cancel", action: discard)
+                    Button("Cancel  ·  Esc", action: discard)
                 }.frame(height: 40)
             } else if setup.activity == .recording || setup.ready {
                 Button(action: toggle) {
@@ -113,7 +114,7 @@ struct ControlPanel: View {
                     }
                 }.buttonStyle(PrimaryButton())
                 if setup.activity == .recording {
-                    Button("Discard recording", action: discard)
+                    Button("Discard recording  ·  Esc", action: discard)
                 } else {
                     VStack(spacing: 9) {
                         shortcut("Stop and paste", count: 1)
@@ -192,7 +193,7 @@ struct ControlPanel: View {
             }.font(.system(size: 12, weight: .medium)).foregroundStyle(.secondary)
         }
         .buttonStyle(.plain).tint(.white)
-        .padding(20).frame(width: 358).fixedSize(horizontal: false, vertical: true)
+        .padding(20).frame(width: panelWidth).fixedSize(horizontal: false, vertical: true)
         .background(Color(white: 0.063)).environment(\.colorScheme, .dark)
     }
 
@@ -284,7 +285,7 @@ struct OpenAISetup: View {
                     Spacer()
                     Link("Get an API key ↗", destination: URL(string: "https://platform.openai.com/api-keys")!)
                 }
-                SecureField(setup.hasKey ? "Saved in Keychain · Enter a new API key to replace" : "sk-…", text: $key)
+                SecureField(setup.hasKey ? "Saved in Keychain · Replace API key" : "sk-…", text: $key)
                     .textFieldStyle(.plain).padding(12).grouped()
                 if let error = setup.keyError { Text(error).fontWeight(.medium) }
                 Text("Murmur saves your API key in Keychain on this Mac. OpenAI bills your account for transcription.")
@@ -312,7 +313,7 @@ struct OpenAISetup: View {
         }
         .fixedSize(horizontal: false, vertical: true)
         .tint(.white).buttonStyle(.plain)
-        .padding(26).frame(width: 422).background(Color(white: 0.063))
+        .padding(20).frame(width: panelWidth).background(Color(white: 0.063))
         .environment(\.colorScheme, .dark)
         .onDisappear { key = "" }
     }
