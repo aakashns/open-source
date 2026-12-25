@@ -212,7 +212,7 @@ final class App: NSObject, NSApplicationDelegate, NSWindowDelegate {
         // At the limit the user may be away or in an unrelated app.
         let copyOnly = atLimit || (!recording.isRecording && recording.reachedLimit)
         let target = PasteTarget(keyboard: keyboard)
-        bubble.show(.transcribing)
+        bubble.show(submit && !copyOnly ? .transcribingAndSubmitting : .transcribing)
         do {
             let audio = try recording.finish()
             guard let key = try Keychain.read() else {
@@ -231,10 +231,9 @@ final class App: NSObject, NSApplicationDelegate, NSWindowDelegate {
                     if let reason = try target.deliver(text, copyOnly: copyOnly) {
                         bubble.show(.notice("\(reason.rawValue). Copied · ⌘V to paste"))
                     } else if submit {
-                        bubble.show(.submitting)
                         // Escape cancels the task during this pause. Recheck the
                         // destination before Return, even after a successful paste.
-                        try await Task.sleep(for: .milliseconds(300))
+                        try await Task.sleep(for: .milliseconds(180))
                         try Task.checkCancellation()
                         if let reason = target.submit() {
                             bubble.show(.notice("\(reason.rawValue). Return skipped."))
