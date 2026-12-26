@@ -217,9 +217,9 @@ const previewComposer = adminOnly(() =>
     let preview = (
       <ComposerPreview {...yield* composerProps(values, published, undefined, linkCard)} />
     )
-    if (pendingImages?.names.length) {
+    if (pendingImages?.names.length && /^\d+$/.test(pendingImages.revision)) {
       return patch(
-        [COMPOSER_IDS.pending, <MarkdownAppend text={pendingImages.append} />],
+        [`pending-${pendingImages.revision}`, <MarkdownAppend text={pendingImages.append} />],
         [COMPOSER_IDS.preview, preview, 'inner'],
       )
     }

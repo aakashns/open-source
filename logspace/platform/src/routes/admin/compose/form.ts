@@ -32,7 +32,7 @@ export interface ComposeForm {
   uploads: { name: string; file: File }[]
   issues: PostIssue[]
   // Newly uploaded names travel to the next preview, which sees the latest draft.
-  pendingImages?: { names: string[]; append: string }
+  pendingImages?: { names: string[]; append: string; revision: string }
 }
 
 // The composer's values for a published post, to edit it.
@@ -124,7 +124,7 @@ export function readComposeForm(
     let files = [...references].filter(available)
     return {
       values: { id, caption: '', markdown: draft + append, images: files, photos: [] },
-      pendingImages: { names, append },
+      pendingImages: { names, append, revision: text('image_revision') },
       uploads,
       issues,
     }

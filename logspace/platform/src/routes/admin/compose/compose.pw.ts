@@ -398,6 +398,34 @@ test('Markdown checks references added or removed during an upload', async ({ pa
   await expect(page.getByRole('img', { name: 'My caption' })).toBeVisible()
 })
 
+test('a late preview cannot append a duplicate image after a matching edit', async ({ page }) => {
+  await openComposer(page)
+  await page.getByRole('button', { name: 'Markdown' }).click()
+  const input = page.getByRole('textbox', { name: 'Markdown' })
+  await input.fill('Notes')
+  await expect(page.locator('.markdown h1')).toHaveText('Notes')
+  const pending = Promise.withResolvers<void>()
+  const release = Promise.withResolvers<void>()
+  let pendingSeen = false
+  await page.route('**/admin/posts/preview', async (route) => {
+    if (route.request().postData()?.includes('pending_image') && !pendingSeen) {
+      pendingSeen = true
+      const response = await route.fetch()
+      pending.resolve()
+      await release.promise
+      await route.fulfill({ response })
+    } else await route.continue()
+  })
+  await upload(page, 'Add photos', photo)
+  await pending.promise
+  const edited = 'Notes\n\n![My caption](hike-1.jpg)'
+  await input.fill(edited)
+  release.resolve()
+  await expect(page.getByRole('img', { name: 'My caption' })).toBeVisible()
+  await expect(page.locator('input[name=pending_image]')).toHaveCount(0)
+  await expect(input).toHaveValue(edited)
+})
+
 test('pasted Markdown keeps HTML inert in preview, post, feed and editor', async ({ page }) => {
   await openComposer(page)
   await page.getByRole('button', { name: 'Markdown' }).click()

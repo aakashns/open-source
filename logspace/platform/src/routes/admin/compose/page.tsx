@@ -52,7 +52,6 @@ export const COMPOSER_IDS = {
   media: 'composer-media',
   tools: 'composer-tools',
   preview: 'composer-preview',
-  pending: 'pending-images',
 }
 
 export interface ComposerProps {
@@ -99,7 +98,7 @@ export function ComposePage(props: ComposerProps): Html {
         action={urls.admin.savePost()}
         enctype="multipart/form-data"
         class="composer"
-        data-signals={`{_markdown: ${markdown}}`}
+        data-signals={`{_markdown: ${markdown}, _revision: 0}`}
       >
         <input type="hidden" name="post_id" value={values.id} />
         <WritingInput values={values} />
@@ -359,11 +358,18 @@ export function ComposerTools({
   return (
     <div id={COMPOSER_IDS.tools} class="composer-tools">
       {pending ? (
-        <div id={COMPOSER_IDS.pending} hidden>
+        <div hidden>
           {pending.map((name) => (
             <input type="hidden" name="pending_image" value={name} />
           ))}
-          <input type="hidden" data-init={REFRESH_PREVIEW} />
+          {/* Change the target on every edit, before the throttled preview runs. A stale
+              answer then leaves the names in place for the next preview. */}
+          <input
+            type="hidden"
+            name="image_revision"
+            data-on:input__window__capture="el.value = ++$_revision; el.parentElement.id = 'pending-' + el.value"
+            data-init={REFRESH_PREVIEW}
+          />
         </div>
       ) : null}
       <MediaPicker label="Add photos" name="image_uploads" accept="image/*" multiple takesDrops>
