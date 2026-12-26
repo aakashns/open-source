@@ -71,8 +71,7 @@ final class App: NSObject, NSApplicationDelegate, NSWindowDelegate {
         else { showPanel(fromMenu: true) }
     }
 
-    // After a Keychain dialog the status item may briefly have a placeholder
-    // window at the bottom of the screen. Never anchor a popover to that frame.
+    // Never anchor a popover to the temporary status item window at the bottom of the screen.
     static func validAnchor(_ rect: NSRect, screen: NSRect, thickness: CGFloat) -> Bool {
         !rect.isEmpty && screen.intersects(rect) && abs(rect.maxY - screen.maxY) <= thickness
     }
@@ -294,8 +293,8 @@ final class App: NSObject, NSApplicationDelegate, NSWindowDelegate {
         bubble.show(submit && !copyOnly ? .transcribingAndSubmitting : .transcribing)
         do {
             let audio = try recording.finish()
-            guard let key = try Keychain.read() else {
-                setup.checkKey()
+            guard let key = try setup.apiKey.read() else {
+                setup.hasKey = false
                 bubble.show(.idle)
                 showPanel()
                 updateIcon()
