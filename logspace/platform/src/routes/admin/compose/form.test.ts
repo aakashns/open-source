@@ -40,6 +40,50 @@ describe('the composer', () => {
     })
   })
 
+  it('adds only new inline images, leaving paths and descriptions in pasted Markdown alone', () => {
+    let draft = [
+      'Hiking',
+      '![Trail](a.jpg "View")',
+      '![Lake][water]',
+      '[water]: <./My Photo.JPG>',
+      '```md\n![Example](demo.jpg)\n```',
+      '![Remote](https://example.org/demo.jpg)',
+    ].join('\n\n')
+    let data = form([['markdown', draft]])
+    for (let file of ['a.jpg', 'My Photo.JPG', 'demo.jpg', 'A [peak] (2).png']) {
+      data.append('image_uploads', new File(['image'], file))
+    }
+    let { values, issues } = readComposeForm(data, ID, [])
+    expect(issues).toEqual([])
+    expect(values.markdown).toBe(
+      draft + '\n\n![demo.jpg](demo.jpg)\n\n![A \\[peak\\] (2).png](A%20%5Bpeak%5D%20%282%29.png)',
+    )
+    let saved = readComposeForm(
+      form([['markdown', values.markdown ?? '']]),
+      ID,
+      values.images ?? [],
+    )
+    expect(saved.values.images).toEqual(['a.jpg', 'My Photo.JPG', 'demo.jpg', 'A [peak] (2).png'])
+  })
+
+  it('gives each pasted image a fresh ID and preserves the extension', () => {
+    let { uploads } = readComposeForm(
+      form([
+        ['markdown', 'Notes'],
+        ['pasted_images', new File(['a'], 'image.png')],
+        ['pasted_images', new File(['b'], 'image.png')],
+        ['image_uploads', new File(['c'], 'blob', { type: 'image/jpeg' })],
+      ]),
+      ID,
+      [],
+    )
+    let names = uploads.map(({ name }) => name)
+    expect(new Set(names).size).toBe(3)
+    expect(names[0]).toMatch(/^[a-z0-9]{10}\.jpg$/)
+    expect(names[1]).toMatch(/^[a-z0-9]{10}\.png$/)
+    expect(names[2]).toMatch(/^[a-z0-9]{10}\.png$/)
+  })
+
   it('takes photos or a video, not both, and with a video, an image as its poster', () => {
     let { values, uploads } = readComposeForm(
       form([

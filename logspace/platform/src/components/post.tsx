@@ -62,7 +62,7 @@ export function PostText(props: { post: Post; siteUrl: string; feed?: boolean })
   if (post.type !== 'markdown') return post.captionHtml ? <Caption html={post.captionHtml} /> : null
   let content = (
     <div class="markdown" data-ignore>
-      {raw(renderMarkdown(post.markdown, siteUrl + urls.post(post.id), feed ? 1 : 0))}
+      {raw(renderMarkdown(post.markdown, siteUrl + urls.post(post.id), feed ? 1 : 0, post.images))}
     </div>
   )
   if (!feed) return content

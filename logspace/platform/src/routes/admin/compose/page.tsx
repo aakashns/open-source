@@ -1,6 +1,6 @@
-// The composer uses one input for a plain caption or a Markdown post. With a caption you can
-// attach photos or a video, or paste or drop photos anywhere on the page. Below the toolbar,
-// the preview follows along as you write. Nothing is saved until it's posted: closing the page loses it.
+// The composer uses one input for a plain caption or a Markdown post. Images go inline in
+// Markdown or in a gallery with a caption. You can paste or drop them anywhere on the page.
+// Below the toolbar, the preview follows along as you write.
 //
 // Datastar runs it with one-line attributes, like the buttons in ../controls.tsx. The parts the
 // server re-renders have ids: the issues, media, and toolbar, which it replaces whole (so the
@@ -73,14 +73,14 @@ const LOAD_LINK_CARD = `@get(el.dataset.src, {requestCancellation: 'cleanup'})`
 // Files pasted or dropped are put in the photo button's input and uploaded as if chosen with it,
 // unless something is uploading. Text pasted or dropped has no files, so it's left alone, but a
 // file dropped is kept from opening in the tab.
-const ADD_FILES = (from: string) =>
-  `!$_markdown && !$_uploading && (el.files = ${from}.files).length && ${UPDATE_MEDIA}`
+const UPLOAD_PASTE = `!$_uploading && (el.files = evt.clipboardData.files).length && (evt.preventDefault(), el.name = $_markdown ? 'pasted_images' : 'image_uploads', ${UPDATE_MEDIA})`
+const UPLOAD_DROP = `!$_uploading && (el.files = evt.dataTransfer.files).length && ${UPDATE_MEDIA}`
 const DRAGGING_FILES = `evt.dataTransfer.types.includes('Files')`
 const ACCEPT_FILES = `${DRAGGING_FILES} && evt.preventDefault()`
 const DROP_HANDLERS = {
-  'data-on:paste__window': ADD_FILES('evt.clipboardData'),
+  'data-on:paste__window': UPLOAD_PASTE,
   'data-on:dragover__window': ACCEPT_FILES,
-  'data-on:drop__window': `${ACCEPT_FILES}; ${ADD_FILES('evt.dataTransfer')}`,
+  'data-on:drop__window': `${ACCEPT_FILES}; ${UPLOAD_DROP}`,
 }
 
 export function ComposePage(props: ComposerProps): Html {
@@ -148,7 +148,7 @@ function DropOverlay(): Html {
       aria-hidden="true"
       class="drop-overlay"
       data-attr:hidden="!$_dragging"
-      data-on:dragenter__window={`!$_markdown && !$_uploading && ${DRAGGING_FILES} && ($_dragging = true)`}
+      data-on:dragenter__window={`!$_uploading && ${DRAGGING_FILES} && ($_dragging = true)`}
       data-on:dragleave="$_dragging = false"
       data-on:drop__window="$_dragging = false"
     >
@@ -330,22 +330,27 @@ function RemoveButton(props: { file: string; label: string; text?: boolean | und
 
 // Let Datastar update the field name before previewing. Dispatching input on the same field
 // as typing cancels a pending preview of the old format.
-const TOGGLE_MARKDOWN = `$_markdown = !$_markdown; el.form.writing.focus(); queueMicrotask(() => el.form.writing.dispatchEvent(new Event('input')))`
+const REFRESH_PREVIEW = `queueMicrotask(() => el.form.writing.dispatchEvent(new Event('input')))`
+const TOGGLE_MARKDOWN = `$_markdown = !$_markdown; el.form.writing.focus(); ${REFRESH_PREVIEW}`
+// Append to the live draft, preserving edits and the selection during the upload.
+const APPEND_IMAGES = `const text = el.form.writing; text.setRangeText(el.dataset.append, text.value.length, text.value.length); ${REFRESH_PREVIEW}`
 
 // The buttons that add media. They're the same for every post, so they can always be sent again
 // to empty their file inputs: with a video, the photo button adds its poster, and the video
 // button replaces it. Photos pasted or dropped go through the photo button.
-export function ComposerTools({ markdown = false }: { markdown?: boolean }): Html {
+export function ComposerTools({
+  markdown = false,
+  append,
+}: {
+  markdown?: boolean
+  append?: string
+}): Html {
   return (
     <div id={COMPOSER_IDS.tools} class="composer-tools">
-      <MediaPicker
-        disabled={markdown}
-        label="Add photos"
-        name="image_uploads"
-        accept="image/*"
-        multiple
-        takesDrops
-      >
+      {append !== undefined ? (
+        <input type="hidden" data-append={append} data-init={APPEND_IMAGES} />
+      ) : null}
+      <MediaPicker label="Add photos" name="image_uploads" accept="image/*" multiple takesDrops>
         <ImageIcon />
       </MediaPicker>
       <MediaPicker disabled={markdown} label="Add a video" name="video_upload" accept="video/*">
@@ -378,7 +383,7 @@ function MediaPicker(props: {
   label: string
   name: string
   accept: string
-  disabled: boolean
+  disabled?: boolean
   multiple?: boolean | undefined
   // Whether files pasted or dropped on the page are added with it.
   takesDrops?: boolean | undefined
@@ -397,7 +402,7 @@ function MediaPicker(props: {
           aria-label={label}
           class="visually-hidden"
           disabled={props.disabled}
-          data-attr:disabled="$_markdown"
+          data-attr:disabled={takesDrops ? undefined : '$_markdown'}
           data-on:change={UPDATE_MEDIA}
           data-indicator:_uploading
           {...(takesDrops ? DROP_HANDLERS : {})}

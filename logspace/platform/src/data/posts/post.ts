@@ -43,7 +43,7 @@ export function newPostId(): string {
 // Whether `name` can be a file of a post: no paths, no hidden files. Every key in media storage
 // is built from a post id and a name that passed this, so none can leave its folder.
 export function isPostFileName(name: string): boolean {
-  return /^[^./\\][^/\\]*$/.test(name)
+  return /^[^./\\][^/\\]*$/.test(name) && !/[\0\r\n]/.test(name)
 }
 
 // A file's type, from its extension, which is what it's served as. Undefined without one. Bun's
@@ -69,13 +69,11 @@ const MEDIA_TYPES: Record<string, string> = {
 // Whether a file by this name can be uploaded as one of a post's files: photos and videos only,
 // since files are served inline from the site's own origin. SVG is left out because it can run
 // scripts.
-export function isUploadableFileName(name: string): boolean {
+export function isUploadableFileName(name: string, kind?: 'image' | 'video'): boolean {
+  if (!isPostFileName(name)) return false
   let type = mimeType(name)
-  return (
-    isPostFileName(name) &&
-    (type?.startsWith('video/') === true ||
-      (type?.startsWith('image/') === true && type !== 'image/svg+xml'))
-  )
+  if (!type || type === 'image/svg+xml') return false
+  return kind ? type.startsWith(kind + '/') : type.startsWith('video/') || type.startsWith('image/')
 }
 
 const message = (text: string) => ({ message: text })
@@ -111,10 +109,17 @@ const TextPost = Schema.Struct({
   ),
 })
 
+const ImageFileName = Schema.String.check(
+  valid((name: string) => isUploadableFileName(name, 'image'), 'Expected an image file'),
+)
+
 const MarkdownPost = Schema.Struct({
   ...basePost,
   type: Schema.Literal('markdown'),
   caption: Schema.optionalKey(Schema.Never),
+  // Only files attached at save time are public. A relative link in an older post
+  // mustn't expose a new upload while the author is still editing.
+  images: Schema.optionalKey(Schema.Array(ImageFileName)),
   markdown: Schema.String.check(valid(hasMarkdownTitle, 'Write a title on the first line.')),
 })
 
@@ -162,15 +167,16 @@ export function parsePostRecord(data: unknown): Result.Result<PostRecord, PostIs
   )
 }
 
-// The files a post names: photos, or a video and its poster.
+// The files a post names, including inline Markdown images.
 export function getPostFileNames(post: PostRecord): string[] {
   switch (post.type) {
     case 'photos':
       return post.photos.map((photo) => photo.file)
     case 'video':
       return post.video.poster ? [post.video.file, post.video.poster] : [post.video.file]
-    case 'text':
     case 'markdown':
+      return [...(post.images ?? [])]
+    case 'text':
       return []
   }
 }

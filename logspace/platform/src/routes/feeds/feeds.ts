@@ -80,7 +80,12 @@ export function createRssFeed(posts: readonly Post[], site: SiteConfig): string 
 // A post as HTML for a feed reader, with absolute URLs since readers show it away from the site.
 // Photos link to the uploaded files rather than resized copies, as readers pick their own sizes.
 function renderPostHtml(post: Post, siteUrl: string): string {
-  if (post.type === 'markdown') return renderMarkdown(post.markdown, siteUrl + urls.post(post.id))
+  if (post.type === 'markdown') {
+    return absoluteUrls(
+      renderMarkdown(post.markdown, siteUrl + urls.post(post.id), 0, post.images),
+      siteUrl,
+    )
+  }
   let parts = post.captionHtml ? [post.captionHtml] : []
   if (post.type === 'photos') {
     let image = (photo: Photo) =>

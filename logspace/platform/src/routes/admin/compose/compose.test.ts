@@ -126,7 +126,7 @@ describe('the composer', () => {
     expect((await app.adminFetch('/admin/posts/nosuchpost/edit')).status).toBe(404)
   })
 
-  it('rejects missing titles, captions and uploads on Markdown posts', async () => {
+  it('rejects missing titles, captions, galleries and videos on Markdown posts', async () => {
     let id = 'composer99'
     let missing = await save([
       ['post_id', id],
@@ -139,15 +139,76 @@ describe('the composer', () => {
     expect(html).toContain('Keep this draft')
     for (let field of [
       ['caption', 'another'],
-      ['image_uploads', photo('extra.jpg')],
+      ['photo', 'extra.jpg'],
+      ['video_upload', new File(['v'], 'clip.mp4')],
       ['video', 'clip.mp4'],
     ] as const) {
       let response = await save([['post_id', id], ['markdown', 'Title'], [...field]])
       expect(response.status).toBe(400)
-      expect(await response.text()).toContain('Markdown posts can’t include a caption or media.')
+      expect(await response.text()).toContain(
+        'Markdown posts can’t include a separate caption, photo gallery or video.',
+      )
     }
     expect(await hasPostFile(id, 'extra.jpg')).toBe(false)
     expect(await findPost(id)).toBeUndefined()
+  })
+
+  it('keeps Markdown images private until saved and cleans up edits and discarded uploads', async () => {
+    let id = 'markdown02'
+    let draft = 'Morning\n\n![Sunrise](Sky%20%231.JPG)'
+    let post = `/posts/${id}`
+    let src = post + '/Sky%20%231.JPG'
+    let preview = `/admin${post}/files/Sky%20%231.JPG`
+    let fields: [string, string][] = [
+      ['post_id', id],
+      ['markdown', draft],
+    ]
+    // A previously published relative reference by itself cannot expose a draft upload.
+    expect((await save(fields)).status).toBe(303)
+    let response = await media([...fields, ['image_uploads', photo('Sky #1.JPG')]])
+    expect(await response.text()).toContain('data-append=""')
+    expect((await app.adminFetch(preview)).status).toBe(200)
+    expect((await app.fetch(src)).status).toBe(404)
+    expect(await (await composerPost('/admin/posts/preview', fields)).text()).toContain(preview)
+    expect((await save(fields)).status).toBe(303)
+    expect(await (await app.fetch(post)).text()).toContain(`src="${src}" alt="Sunrise"`)
+    expect((await app.fetch(src)).status).toBe(200)
+    expect((await findPost(id))?.type).toBe('markdown')
+
+    await media([...fields, ['image_uploads', photo('Sky #1.JPG')]])
+    expect(await hasPostFile(id, 'Sky #1-2.JPG')).toBe(true)
+    await composerPost('/admin/posts/discard', fields)
+    expect(await hasPostFile(id, 'Sky #1-2.JPG')).toBe(false)
+    expect((await app.fetch(src)).status).toBe(200)
+    expect(
+      (
+        await save([
+          ['post_id', id],
+          ['markdown', 'Morning'],
+        ])
+      ).status,
+    ).toBe(303)
+    expect(await hasPostFile(id, 'Sky #1.JPG')).toBe(false)
+    expect((await app.fetch(src)).status).toBe(404)
+  })
+
+  it('rejects unsafe Markdown uploads while keeping accepted images through a failed save', async () => {
+    let id = 'markdown03'
+    let result = await save([
+      ['post_id', id],
+      ['markdown', 'Notes'],
+      ['image_uploads', photo('ok.jpg')],
+      ['image_uploads', photo('bad.svg')],
+      ['pasted_images', photo('bad.mp4')],
+    ])
+    expect(result.status).toBe(400)
+    let html = await result.text()
+    expect(html).toContain('![ok.jpg](ok.jpg)')
+    expect(html).toContain('“bad.svg” can’t be added here')
+    expect(html).toContain('“bad.mp4” can’t be added here')
+    expect(await hasPostFile(id, 'ok.jpg')).toBe(true)
+    expect(await hasPostFile(id, 'bad.svg')).toBe(false)
+    expect((await app.fetch(`/posts/${id}/ok.jpg`)).status).toBe(404)
   })
 
   it('uploads photos as they’re chosen, renaming ones whose names are taken', async () => {

@@ -5,10 +5,11 @@
 // is page.tsx.
 import { Array as Arr } from 'effect'
 
+import { markdownImageNames } from '../../../data/posts/markdown.ts'
 import {
   isPostFileName,
   isUploadableFileName,
-  mimeType,
+  newPostId,
   type PostIssue,
   type PostRecord,
 } from '../../../data/posts/post.ts'
@@ -18,6 +19,7 @@ export interface ComposeValues {
   // As typed.
   readonly caption: string
   readonly markdown?: string
+  readonly images?: readonly string[]
   readonly photos: readonly string[]
   readonly video?: string | undefined
   readonly poster?: string | undefined
@@ -29,6 +31,8 @@ export interface ComposeForm {
   values: ComposeValues
   uploads: { name: string; file: File }[]
   issues: PostIssue[]
+  // Only the new lines, for the browser to append without overwriting newer edits.
+  markdownAppend?: string
 }
 
 // The composer's values for a published post, to edit it.
@@ -36,7 +40,10 @@ export function composeValues(post: PostRecord): ComposeValues {
   return {
     id: post.id,
     caption: post.caption ?? '',
-    ...(post.type === 'markdown' && { markdown: post.markdown.slice(2) }),
+    ...(post.type === 'markdown' && {
+      markdown: post.markdown.slice(2),
+      images: post.images ?? [],
+    }),
     photos: post.type === 'photos' ? post.photos.map((photo) => photo.file) : [],
     video: post.type === 'video' ? post.video.file : undefined,
     poster: post.type === 'video' ? post.video.poster : undefined,
@@ -44,11 +51,9 @@ export function composeValues(post: PostRecord): ComposeValues {
 }
 
 // Reads a submitted composer for post `id`, whose stored files are `stored`. `remove` names a
-// file to take out (the button on its tile sends it); the video's poster goes with it. Images
-// chosen are photos, or with a video, its poster. A chosen file never takes the name of one the
-// post has, so nothing published changes until the post is saved: it gets a number added
-// (photo.jpg, photo-2.jpg), as phones often name every photo alike. A post has photos or a
-// video, not both.
+// file to take out (the button on its tile sends it). An image goes inline in Markdown,
+// becomes a video's poster, or joins the photo gallery. A chosen file never replaces an
+// existing one, so nothing published changes until the post is saved.
 export function readComposeForm(
   formData: FormData,
   id: string,
@@ -76,24 +81,12 @@ export function readComposeForm(
   let [poster] = video ? fileNames('poster') : []
   let issues: PostIssue[] = []
   let uploads: ComposeForm['uploads'] = []
-  if (formData.has('markdown')) {
-    if (
-      text('caption') ||
-      photos.length ||
-      video ||
-      text('poster') ||
-      chosen('image_uploads').length ||
-      chosen('video_upload').length
-    ) {
-      issues.push({ message: 'Markdown posts can’t include a caption or media.' })
-    }
-    return { values: { id, caption: '', markdown: text('markdown'), photos: [] }, uploads, issues }
-  }
+  let markdown = formData.has('markdown')
   let taken = new Set([...stored, ...photos, video, poster])
-  let upload = (value: FormDataEntryValue, type: 'image' | 'video') => {
+  let upload = (value: FormDataEntryValue, type: 'image' | 'video', pasted = false) => {
     if (!(value instanceof File)) return undefined
-    let name = uploadName(value.name)
-    if (!isUploadableFileName(name) || !mimeType(name)?.startsWith(`${type}/`)) {
+    let name = uploadName(value, markdown, pasted)
+    if (!isUploadableFileName(name, type)) {
       let expected =
         type === 'image' ? 'photos, like .jpg or .png files' : 'videos, like .mp4 files'
       issues.push({ message: `“${value.name}” can’t be added here: only ${expected} can.` })
@@ -105,7 +98,37 @@ export function readComposeForm(
     return name
   }
 
+  let images = chosen('image_uploads')
   let [videoFile] = chosen('video_upload')
+  if (markdown) {
+    let draft = text('markdown')
+    let references = markdownImageNames('# ' + draft)
+    let append = ''
+    if (text('caption') || photos.length || video || text('poster') || videoFile) {
+      issues.push({
+        message: 'Markdown posts can’t include a separate caption, photo gallery or video.',
+      })
+    } else {
+      for (let image of images) upload(image, 'image')
+      for (let image of chosen('pasted_images')) upload(image, 'image', true)
+      for (let { name } of uploads) {
+        if (references.has(name)) continue
+        append += '\n\n' + imageTag(name)
+        references.add(name)
+      }
+    }
+    // Only publish files still in use, so deleting a tag also removes its file on save.
+    let files = [...references].filter(
+      (name) => taken.has(name) && isUploadableFileName(name, 'image'),
+    )
+    return {
+      values: { id, caption: '', markdown: draft + append, images: files, photos: [] },
+      markdownAppend: append,
+      uploads,
+      issues,
+    }
+  }
+
   if (videoFile && photos.length > 0) {
     issues.push({
       message: 'A post can have photos or a video, not both. Remove the photos first.',
@@ -113,7 +136,6 @@ export function readComposeForm(
   } else if (videoFile) {
     video = upload(videoFile, 'video') ?? video
   }
-  let images = chosen('image_uploads')
   if (video) {
     let [posterFile] = images
     if (posterFile) poster = upload(posterFile, 'image') ?? poster
@@ -127,10 +149,30 @@ export function readComposeForm(
   return { values: { id, caption: text('caption'), photos, video, poster }, uploads, issues }
 }
 
-// The name an uploaded file is saved under: its own, without any folders (some browsers send
-// them), and with dashes for spaces, so its URL reads cleanly.
-function uploadName(name: string): string {
-  return (name.split(/[\\/]/).pop() ?? '').trim().replace(/\s+/g, '-')
+// Preserve local Markdown filenames. Clipboard images and unnamed drops get fresh IDs.
+function uploadName(file: File, markdown: boolean, pasted: boolean): string {
+  let name = (file.name.split(/[\\/]/).pop() ?? '').trim()
+  if (!markdown) return name.replace(/\s+/g, '-')
+  let dot = name.lastIndexOf('.')
+  if (dot < 0) {
+    let extension = IMAGE_EXTENSIONS.get(file.type)
+    return extension ? newPostId() + extension : ''
+  }
+  return pasted ? newPostId() + name.slice(dot) : name
+}
+
+const IMAGE_EXTENSIONS = new Map([
+  ['image/jpeg', '.jpg'],
+  ['image/png', '.png'],
+  ['image/webp', '.webp'],
+  ['image/gif', '.gif'],
+])
+
+// Escape the label and URL separately so punctuation can't change the Markdown.
+function imageTag(name: string): string {
+  let alt = name.replace(/[[\]*_`~<>]/g, '\\$&')
+  let src = encodeURIComponent(name).replaceAll('(', '%28').replaceAll(')', '%29')
+  return `![${alt}](${src})`
 }
 
 // `name`, or with -2, -3, … before its extension, whichever isn't taken.
@@ -159,7 +201,13 @@ export function composePost(
     ...(city !== undefined && { city }),
   }
   if (values.markdown !== undefined) {
-    return { ...base, type: 'markdown', markdown: '# ' + values.markdown }
+    let { images } = values
+    return {
+      ...base,
+      type: 'markdown',
+      markdown: '# ' + values.markdown,
+      ...(images?.length && { images }),
+    }
   }
   if (video) {
     let { width, height } =

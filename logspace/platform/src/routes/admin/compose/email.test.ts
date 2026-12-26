@@ -118,6 +118,7 @@ describe('a new post', () => {
     await subscribe('reader@example.com')
     await publish([
       ['post_id', 'markdown01'],
+      ['image_uploads', photo('map.jpg')],
       [
         'markdown',
         'Field *notes*\r\n\r\nThe **end**.\r\n\r\n![Peak](https://images.example/peak.jpg)\r\n\r\n[Yesterday](earlier)',
@@ -136,6 +137,8 @@ describe('a new post', () => {
     expect(email.html).toContain('href="https://example.com/posts/earlier"')
     expect(rss).toContain('href=&quot;https://example.com/posts/earlier&quot;')
     expect(rss).toContain('&lt;img src=&quot;https://images.example/peak.jpg&quot;')
+    expect(email.html).toContain('<img src="https://example.com/posts/markdown01/map.jpg"')
+    expect(rss).toContain('&lt;img src=&quot;https://example.com/posts/markdown01/map.jpg&quot;')
     expect(rss).toContain('<title>Field notes</title>')
     expect(rss).toContain('&lt;strong&gt;end&lt;/strong&gt;')
   })

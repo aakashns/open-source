@@ -12,7 +12,42 @@ const options = {
 const IMAGE_STYLE =
   'display: inline; max-width: 100%; height: auto; border-radius: 8px; border-radius: var(--radius-xl, 8px)'
 
-export function renderMarkdown(source: string, postUrl: string, headingOffset: 0 | 1 = 0): string {
+// A sibling of the Markdown file. Decode once, so ./My%20Photo.jpg and <My Photo.jpg>
+// both match an upload named "My Photo.jpg". Never resolve paths outside the post.
+function imageName(src: string): string | undefined {
+  if (/[:?#]/.test(src)) return undefined
+  try {
+    // Only a lookup key in the post's list of validated image names.
+    return decodeURIComponent(src.replace(/^\.\//, ''))
+  } catch {
+    return undefined
+  }
+}
+
+// Parse with the same options as the renderer to include reference-style images and
+// ignore examples inside code blocks.
+export function markdownImageNames(source: string): Set<string> {
+  let names = new Set<string>()
+  Bun.markdown.render(
+    source,
+    {
+      image: (_, { src }) => {
+        let name = imageName(src)
+        if (name) names.add(name)
+        return ''
+      },
+    },
+    options,
+  )
+  return names
+}
+
+export function renderMarkdown(
+  source: string,
+  postUrl: string,
+  headingOffset: 0 | 1 = 0,
+  images?: ReadonlyMap<string, string>,
+): string {
   // Like captions, keep line breaks in the writing. Bun passes code newlines through
   // text(), but emits paragraph and list breaks directly between text runs.
   return Bun.markdown
@@ -42,11 +77,15 @@ export function renderMarkdown(source: string, postUrl: string, headingOffset: 0
         },
         image: (s, { src, title }) => {
           let url = URL.parse(src)
-          if (!url || !['http:', 'https:'].includes(url.protocol)) return s
+          let href =
+            url && ['http:', 'https:'].includes(url.protocol)
+              ? url.href
+              : images?.get(imageName(src) ?? '')
+          if (!href) return s
           // Bun passes the alt text through text() already. Escape the remaining attribute delimiter.
           let alt = s.replaceAll('"', '&quot;').replaceAll('\n', ' ')
           let tooltip = title ? ` title="${escapeAttribute(title.replaceAll('\n', ' '))}"` : ''
-          return `<img src="${escapeAttribute(url.href)}" alt="${alt}"${tooltip} style="${IMAGE_STYLE}" referrerpolicy="no-referrer">`
+          return `<img src="${escapeAttribute(href)}" alt="${alt}"${tooltip} style="${IMAGE_STYLE}" referrerpolicy="no-referrer">`
         },
         table: (s) => `<table>${s}</table>`,
         thead: (s) => `<thead>${s}</thead>`,

@@ -161,11 +161,22 @@ const editPost = adminOnly(() =>
 // form: saving the post removes it, and so does closing the composer (discardComposer).
 const updateComposerMedia = adminOnly(() =>
   Effect.gen(function* () {
-    let { values, uploads, issues, published, linkCard } = yield* readComposer
+    let { values, uploads, issues, published, linkCard, markdownAppend } = yield* readComposer
     let rejected = yield* (yield* PostCommands).upload(values.id, uploads).pipe(
       Effect.as([]),
       Effect.catchTag('PostRejected', (error) => Effect.succeed(error.issues)),
     )
+    // Appending to the current text triggers a fresh preview, including any edits made
+    // while uploading. Reset the picker before that preview posts the form again.
+    if (markdownAppend !== undefined) {
+      return patch(
+        [COMPOSER_IDS.issues, <ComposerIssues issues={[...issues, ...rejected]} />],
+        [
+          COMPOSER_IDS.tools,
+          <ComposerTools markdown append={rejected.length ? '' : markdownAppend} />,
+        ],
+      )
+    }
     if (rejected.length > 0) {
       let unsaved = new Set(uploads.map((upload) => upload.name))
       let saved = (file: string | undefined) => (file && unsaved.has(file) ? undefined : file)
