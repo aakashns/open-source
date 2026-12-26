@@ -20,7 +20,7 @@ export function toPostRow(post: PostRecord): PostRow {
   let details = {}
   if (post.type === 'markdown') {
     type = 'text'
-    details = { markdown: post.markdown }
+    details = { markdown: post.markdown, images: post.images }
   }
   if (post.type === 'photos') details = { photos: post.photos }
   if (post.type === 'video') details = { video: post.video }

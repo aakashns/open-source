@@ -37,6 +37,7 @@ export interface TextPost extends BasePost {
 export interface MarkdownPost extends BasePost {
   readonly type: 'markdown'
   readonly markdown: string
+  readonly images: ReadonlyMap<string, string>
 }
 
 export interface PhotosPost extends BasePost {
@@ -114,7 +115,7 @@ export function toPost(
 
   switch (post.type) {
     case 'markdown':
-      return post
+      return { ...post, images: new Map(post.images?.map((name) => [name, src(name)])) }
     case 'text':
       return { ...base, type: 'text', caption: post.caption }
     case 'photos':

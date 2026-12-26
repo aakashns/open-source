@@ -132,7 +132,7 @@ async function transfer(page: Page, event: 'paste' | 'drop', files: string[]) {
     bytes: [...readFileSync(file)],
   }))
   const response = page.waitForResponse((response) => response.url().endsWith('/media'))
-  await page.getByLabel('Caption', { exact: true }).evaluate(
+  await page.locator('#writing').evaluate(
     (element, { event, contents }) => {
       const data = new DataTransfer()
       for (const { name, bytes } of contents) {
@@ -276,11 +276,8 @@ test('Markdown keeps one draft, previews it in full and links long posts from th
   await expect(input).toBeFocused()
   await expect(preview.locator('h1')).toHaveText('Field notes')
   await expect(toggle).toHaveAttribute('aria-pressed', 'true')
-  for (const label of ['Add photos', 'Add a video']) {
-    const picker = page.getByLabel(label)
-    await expect(picker.locator('..')).toBeVisible()
-    await expect(picker).toBeDisabled()
-  }
+  await expect(page.getByLabel('Add photos')).toBeEnabled()
+  await expect(page.getByLabel('Add a video')).toBeDisabled()
   await input.fill('')
   await input.press('Backspace')
   await expect(page.locator('.title-prefix')).toBeVisible()
@@ -302,7 +299,7 @@ test('Markdown keeps one draft, previews it in full and links long posts from th
   await expect(page.locator('.excerpt h2')).toHaveText('Field notes')
   await expect(page.getByText('Show more')).toBeHidden()
   await page.goto(url.replace('/posts/', '/admin/posts/') + '/edit')
-  await expect(page.getByLabel('Add photos')).toBeDisabled()
+  await expect(page.getByLabel('Add photos')).toBeEnabled()
   await expect(input).toHaveValue('Field notes\n\nA **short** post.')
   const draft =
     'Field notes\n\n[Yesterday](earlier)\n\n' + 'A line about the walk.\n'.repeat(22) + '## The end'
@@ -339,6 +336,62 @@ test('Markdown keeps one draft, previews it in full and links long posts from th
   await expect(page.locator('.post-page h1')).toHaveText('Field notes')
   await expect(page.locator('.post-page h2')).toHaveText('The end')
   await expect(page.locator('.excerpt')).toHaveCount(0)
+})
+
+test('Markdown uploads use relative filenames and give pastes fresh names', async ({ page }) => {
+  await openComposer(page)
+  await page.getByRole('button', { name: 'Markdown' }).click()
+  const input = page.getByRole('textbox', { name: 'Markdown' })
+  const draft = 'Field notes\n\nAbove the clouds.'
+  await input.fill(draft)
+  await upload(page, 'Add photos', photo)
+  await loadedImages(page, '.markdown img', 1)
+  const picked = draft + '\n\n![hike-1.jpg](hike-1.jpg)'
+  await expect(input).toHaveValue(picked)
+  await expect(page.getByRole('img', { name: 'hike-1.jpg' })).toHaveAttribute(
+    'src',
+    /^\/admin\/posts\/\w+\/files\/hike-1.jpg$/,
+  )
+  await transfer(page, 'drop', [secondPhoto])
+  const dropped = picked + '\n\n![hike-2.jpg](hike-2.jpg)'
+  await expect(input).toHaveValue(dropped)
+  await loadedImages(page, '.markdown img', 2)
+  await transfer(page, 'paste', [photo])
+  await loadedImages(page, '.markdown img', 3)
+  const written = await input.inputValue()
+  expect(written.slice(dropped.length)).toMatch(/^\n\n!\[([a-z0-9]{10}\.jpg)\]\(\1\)$/)
+  await expect(page.getByLabel('Add a video')).toBeDisabled()
+  await publish(page)
+  const url = page.url()
+  await loadedImages(page, '.markdown img', 3)
+  await expect(page.getByRole('img', { name: 'hike-1.jpg' })).toHaveJSProperty(
+    'src',
+    url + '/hike-1.jpg',
+  )
+  await page.goto('/')
+  await loadedImages(page, '.markdown img', 3)
+  await page.goto(url.replace('/posts/', '/admin/posts/') + '/edit')
+  await expect(input).toHaveValue(written)
+  await loadedImages(page, '.markdown img', 3)
+})
+
+test('a Markdown upload appends to the live draft even when typing continues', async ({ page }) => {
+  await openComposer(page)
+  await page.getByRole('button', { name: 'Markdown' }).click()
+  const input = page.getByRole('textbox', { name: 'Markdown' })
+  await input.fill('First')
+  const held = Promise.withResolvers<void>()
+  await page.route('**/admin/posts/media', async (route) => {
+    await held.promise
+    await route.continue()
+  })
+  await page.getByLabel('Add photos').setInputFiles(photo)
+  await expect(page.getByRole('button', { name: 'Post', exact: true })).toBeDisabled()
+  const edited = 'First and second\n\n![My caption](./hike-1.jpg)'
+  await input.fill(edited)
+  held.resolve()
+  await expect(input).toHaveValue(edited + '\n\n![hike-1.jpg](hike-1.jpg)')
+  await loadedImages(page, '.markdown img', 2)
 })
 
 test('pasted Markdown keeps HTML inert in preview, post, feed and editor', async ({ page }) => {

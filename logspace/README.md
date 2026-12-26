@@ -27,7 +27,9 @@ Replace the domains with yours. Deploy asks for an admin password, starts LogSpa
 
 Write like a tweet, with **bold**, *italic*, and links that turn clickable on their own, and upload media directly. Every post has its own link; readers can follow along with RSS. Light and dark themes are built in.
 
-In **Markdown** mode, use `![A mountain at sunset](https://example.com/mountain.jpg)` to show an external image in a post, its email, and RSS. Readers who block remote images can still read the description.
+In **Markdown** mode, choose **Add photos** or drop an image to append a line like `![mountain.jpg](mountain.jpg)`. Each upload adds a line at the end of the post, even if the image is already mentioned. Pasting an image from the clipboard gives it a random filename.
+
+Keep images beside your local Markdown file. LogSpace serves them at `/posts/<id>/mountain.jpg` and includes them in email and RSS. External images like `![A mountain at sunset](https://example.com/mountain.jpg)` work too.
 
 ## Updates and backups
 

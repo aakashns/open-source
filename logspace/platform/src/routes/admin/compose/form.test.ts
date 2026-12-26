@@ -40,6 +40,41 @@ describe('the composer', () => {
     })
   })
 
+  it('appends one tag per image even if the draft already references it', () => {
+    let draft = 'Hiking\n\n![Trail](a.jpg)'
+    let { values, issues } = readComposeForm(
+      form([
+        ['markdown', draft],
+        ['image_uploads', new File(['a'], 'a.jpg')],
+        ['image_uploads', new File(['b'], 'A [peak] (2).png')],
+      ]),
+      ID,
+      [],
+    )
+    expect(issues).toEqual([])
+    expect(values.markdown).toBe(
+      draft + '\n\n![a.jpg](a.jpg)\n\n![A \\[peak\\] (2).png](A%20%5Bpeak%5D%20%282%29.png)',
+    )
+  })
+
+  it('gives each pasted image a fresh ID and preserves the extension', () => {
+    let { uploads } = readComposeForm(
+      form([
+        ['markdown', 'Notes'],
+        ['pasted_images', new File(['a'], 'image.png')],
+        ['pasted_images', new File(['b'], 'image.png')],
+        ['image_uploads', new File(['c'], 'blob', { type: 'image/jpeg' })],
+      ]),
+      ID,
+      [],
+    )
+    let names = uploads.map(({ name }) => name)
+    expect(new Set(names).size).toBe(3)
+    expect(names[0]).toMatch(/^[a-z0-9]{10}\.jpg$/)
+    expect(names[1]).toMatch(/^[a-z0-9]{10}\.png$/)
+    expect(names[2]).toMatch(/^[a-z0-9]{10}\.png$/)
+  })
+
   it('takes photos or a video, not both, and with a video, an image as its poster', () => {
     let { values, uploads } = readComposeForm(
       form([
