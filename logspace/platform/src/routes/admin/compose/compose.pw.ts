@@ -377,23 +377,25 @@ test('Markdown uploads use relative names, fill existing images and give pastes 
   await loadedImages(page, '.markdown img', 3)
 })
 
-test('a Markdown upload appends to the live draft even when typing continues', async ({ page }) => {
+test('Markdown checks references added or removed during an upload', async ({ page }) => {
   await openComposer(page)
   await page.getByRole('button', { name: 'Markdown' }).click()
   const input = page.getByRole('textbox', { name: 'Markdown' })
-  await input.fill('First')
+  await input.fill('First\n\n![Old caption](hike-2.jpg)')
   const held = Promise.withResolvers<void>()
   await page.route('**/admin/posts/media', async (route) => {
     await held.promise
     await route.continue()
   })
-  await page.getByLabel('Add photos').setInputFiles(photo)
+  await page.getByLabel('Add photos').setInputFiles([photo, secondPhoto])
   await expect(page.getByRole('button', { name: 'Post', exact: true })).toBeDisabled()
-  await input.fill('First and second')
+  const edited = 'First and second\n\n![My caption](hike-1.jpg)'
+  await input.fill(edited)
   held.resolve()
-  await expect(input).toHaveValue('First and second\n\n![hike-1.jpg](hike-1.jpg)')
+  await expect(input).toHaveValue(edited + '\n\n![hike-2.jpg](hike-2.jpg)')
   await expect(page.locator('.markdown h1')).toHaveText('First and second')
-  await loadedImages(page, '.markdown img', 1)
+  await loadedImages(page, '.markdown img', 2)
+  await expect(page.getByRole('img', { name: 'My caption' })).toBeVisible()
 })
 
 test('pasted Markdown keeps HTML inert in preview, post, feed and editor', async ({ page }) => {

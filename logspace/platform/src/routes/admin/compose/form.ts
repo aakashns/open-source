@@ -31,8 +31,8 @@ export interface ComposeForm {
   values: ComposeValues
   uploads: { name: string; file: File }[]
   issues: PostIssue[]
-  // Only the new lines, for the browser to append without overwriting newer edits.
-  markdownAppend?: string
+  // Newly uploaded names travel to the next preview, which sees the latest draft.
+  pendingImages?: { names: string[]; append: string }
 }
 
 // The composer's values for a published post, to edit it.
@@ -103,6 +103,8 @@ export function readComposeForm(
   if (markdown) {
     let draft = text('markdown')
     let references = markdownImageNames('# ' + draft)
+    let available = (name: string) => taken.has(name) && isUploadableFileName(name, 'image')
+    let names = fileNames('pending_image').filter(available)
     let append = ''
     if (text('caption') || photos.length || video || text('poster') || videoFile) {
       issues.push({
@@ -111,19 +113,18 @@ export function readComposeForm(
     } else {
       for (let image of images) upload(image, 'image')
       for (let image of chosen('pasted_images')) upload(image, 'image', true)
-      for (let { name } of uploads) {
+      names.push(...uploads.map(({ name }) => name))
+      for (let name of names) {
         if (references.has(name)) continue
         append += '\n\n' + imageTag(name)
         references.add(name)
       }
     }
     // Only publish files still in use, so deleting a tag also removes its file on save.
-    let files = [...references].filter(
-      (name) => taken.has(name) && isUploadableFileName(name, 'image'),
-    )
+    let files = [...references].filter(available)
     return {
       values: { id, caption: '', markdown: draft + append, images: files, photos: [] },
-      markdownAppend: append,
+      pendingImages: { names, append },
       uploads,
       issues,
     }

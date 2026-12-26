@@ -166,7 +166,7 @@ describe('the composer', () => {
     // A previously published relative reference by itself cannot expose a draft upload.
     expect((await save(fields)).status).toBe(303)
     let response = await media([...fields, ['image_uploads', photo('Sky #1.JPG')]])
-    expect(await response.text()).toContain('data-append=""')
+    expect(await response.text()).toContain('name="pending_image" value="Sky #1.JPG"')
     expect((await app.adminFetch(preview)).status).toBe(200)
     expect((await app.fetch(src)).status).toBe(404)
     expect(await (await composerPost('/admin/posts/preview', fields)).text()).toContain(preview)

@@ -52,6 +52,7 @@ export const COMPOSER_IDS = {
   media: 'composer-media',
   tools: 'composer-tools',
   preview: 'composer-preview',
+  pending: 'pending-images',
 }
 
 export interface ComposerProps {
@@ -332,23 +333,38 @@ function RemoveButton(props: { file: string; label: string; text?: boolean | und
 // as typing cancels a pending preview of the old format.
 const REFRESH_PREVIEW = `queueMicrotask(() => el.form.writing.dispatchEvent(new Event('input')))`
 const TOGGLE_MARKDOWN = `$_markdown = !$_markdown; el.form.writing.focus(); ${REFRESH_PREVIEW}`
-// Append to the live draft, preserving edits and the selection during the upload.
-const APPEND_IMAGES = `const text = el.form.writing; text.setRangeText(el.dataset.append, text.value.length, text.value.length); ${REFRESH_PREVIEW}`
+
+// The preview has already rendered the new lines. Append them once, in place of
+// the pending fields, without moving the cursor or triggering another preview.
+export function MarkdownAppend({ text }: { text: string }): Html {
+  return (
+    <input
+      type="hidden"
+      data-append={text}
+      data-init="const text = el.form.writing; text.setRangeText(el.dataset.append, text.value.length, text.value.length)"
+    />
+  )
+}
 
 // The buttons that add media. They're the same for every post, so they can always be sent again
 // to empty their file inputs: with a video, the photo button adds its poster, and the video
 // button replaces it. Photos pasted or dropped go through the photo button.
 export function ComposerTools({
   markdown = false,
-  append,
+  pending,
 }: {
   markdown?: boolean
-  append?: string
+  pending?: readonly string[]
 }): Html {
   return (
     <div id={COMPOSER_IDS.tools} class="composer-tools">
-      {append !== undefined ? (
-        <input type="hidden" data-append={append} data-init={APPEND_IMAGES} />
+      {pending ? (
+        <div id={COMPOSER_IDS.pending} hidden>
+          {pending.map((name) => (
+            <input type="hidden" name="pending_image" value={name} />
+          ))}
+          <input type="hidden" data-init={REFRESH_PREVIEW} />
+        </div>
       ) : null}
       <MediaPicker label="Add photos" name="image_uploads" accept="image/*" multiple takesDrops>
         <ImageIcon />

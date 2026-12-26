@@ -41,6 +41,7 @@ import {
   ComposerMedia,
   ComposerPreview,
   ComposerTools,
+  MarkdownAppend,
 } from './page.tsx'
 
 const postNotFound = message(
@@ -161,19 +162,18 @@ const editPost = adminOnly(() =>
 // form: saving the post removes it, and so does closing the composer (discardComposer).
 const updateComposerMedia = adminOnly(() =>
   Effect.gen(function* () {
-    let { values, uploads, issues, published, linkCard, markdownAppend } = yield* readComposer
+    let { values, uploads, issues, published, linkCard, pendingImages } = yield* readComposer
     let rejected = yield* (yield* PostCommands).upload(values.id, uploads).pipe(
       Effect.as([]),
       Effect.catchTag('PostRejected', (error) => Effect.succeed(error.issues)),
     )
-    // Appending to the current text triggers a fresh preview, including any edits made
-    // while uploading. Reset the picker before that preview posts the form again.
-    if (markdownAppend !== undefined) {
+    // The next preview checks the names against any edits made during upload.
+    if (pendingImages) {
       return patch(
         [COMPOSER_IDS.issues, <ComposerIssues issues={[...issues, ...rejected]} />],
         [
           COMPOSER_IDS.tools,
-          <ComposerTools markdown append={rejected.length ? '' : markdownAppend} />,
+          <ComposerTools markdown pending={rejected.length ? [] : pendingImages.names} />,
         ],
       )
     }
@@ -213,12 +213,17 @@ const COMPOSER_TOO_LARGE =
 // The preview, for what's typed. The composer doesn't ask for one while files are uploading.
 const previewComposer = adminOnly(() =>
   Effect.gen(function* () {
-    let { values, published, linkCard } = yield* readComposer
-    return patch([
-      COMPOSER_IDS.preview,
-      <ComposerPreview {...yield* composerProps(values, published, undefined, linkCard)} />,
-      'inner',
-    ])
+    let { values, published, linkCard, pendingImages } = yield* readComposer
+    let preview = (
+      <ComposerPreview {...yield* composerProps(values, published, undefined, linkCard)} />
+    )
+    if (pendingImages?.names.length) {
+      return patch(
+        [COMPOSER_IDS.pending, <MarkdownAppend text={pendingImages.append} />],
+        [COMPOSER_IDS.preview, preview, 'inner'],
+      )
+    }
+    return patch([COMPOSER_IDS.preview, preview, 'inner'])
   }),
 )
 
