@@ -21,7 +21,7 @@ ditto .build/Murmur.xcarchive/Products/Applications/Murmur.app ~/Applications/Mu
 open ~/Applications/Murmur.app
 ```
 
-The local build is ad hoc signed. macOS may ask for permissions again after you rebuild. The first run requires an OpenAI API key and an internet connection.
+The default local build is ad hoc signed and keeps your API key in memory only until you quit. macOS may ask for permissions again after you rebuild. The first run requires an OpenAI API key and an internet connection.
 
 ## First run
 
@@ -34,7 +34,8 @@ Other Fn combinations and holds longer than 650 ms are ignored. If the frontmost
 
 ## Data and limits
 
-- The key lives in the macOS login Keychain. The model and consent preferences are saved in user defaults.
+- TestFlight, App Store and other builds with a signed application identifier save the API key in Murmur’s private Data Protection Keychain access group on this Mac. The key is available only while unlocked. Murmur disables authentication dialogs for all key operations. The model and consent preferences are saved in user defaults.
+- When upgrading from build 13 or earlier, enter your OpenAI API key once more. Murmur leaves the previous login Keychain item untouched to avoid a password prompt. To remove the old copy, open Keychain Access, select **login** and look for service `sh.aak.murmur` and account `OpenAI API key`.
 - Recording uses a temporary, private M4A file. Murmur removes the file on stop or discard. Discard before stopping to avoid uploading. Cancelling an in-flight request cannot retract audio already sent.
 - The [OpenAI transcription endpoint](https://developers.openai.com/api/reference/resources/audio/subresources/transcriptions/methods/create/) uses your API account. Keep recordings below 25 MB. There is no local history or recovery after a failed upload.
 - Successful transcription replaces the system clipboard. Clipboard managers and Universal Clipboard may retain or share its contents.
@@ -49,7 +50,7 @@ swift test
 open .build/Murmur.xcarchive/Products/Applications/Murmur.app
 ```
 
-The same sandboxed target produces the local app and the App Store archive. By default the build is ad hoc signed. To use automatic signing, sign in to Xcode and run `DEVELOPMENT_TEAM=YOUR_TEAM_ID ./build.sh`. For a fork, use your own bundle ID in Murmur.xcconfig and Info.plist and change the Keychain service in Keychain.swift. Quit any running copy before replacing it. Set a new CFBundleVersion in Info.plist for each upload. To export a signed package without uploading, run this command.
+The same sandboxed target produces the local app and the App Store archive. By default the build is ad hoc signed. To use automatic signing, sign in to Xcode and run `DEVELOPMENT_TEAM=YOUR_TEAM_ID ./build.sh`. For a fork, use your own bundle ID in Murmur.xcconfig and Info.plist and change the Keychain service in APIKeyStore.swift. Quit any running copy before replacing it. Set a new CFBundleVersion in Info.plist for each upload. To export a signed package without uploading, run this command.
 
 ```sh
 xcodebuild -exportArchive -archivePath .build/Murmur.xcarchive -exportOptionsPlist ExportOptions.plist -exportPath .build/Store -allowProvisioningUpdates

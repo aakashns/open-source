@@ -27,13 +27,15 @@
   </header>
   <main>
     <h1>Privacy policy</h1>
-    <p class="lead">Murmur for Mac · Effective December 25, 2026</p>
+    <p class="lead">Murmur for Mac · Effective December 26, 2026</p>
     <p>Murmur sends your recordings directly from your Mac to OpenAI for transcription using your own API account. The developer does not receive your recordings, transcripts or API key. The app has no advertising, analytics or tracking SDKs.</p>
     <h2>Microphone and transcription</h2>
     <p>Recording begins when you start dictation and the meter appears. Murmur writes a temporary audio file on your Mac and removes it when you stop or discard. With your permission, stopping manually or reaching the ten-minute limit sends the audio and selected model to OpenAI using your API key. OpenAI receives connection information such as your IP address and may retain account and billing records.</p>
     <p>OpenAI processes the audio under its <a href="https://openai.com/policies/privacy-policy/">privacy policy</a> and <a href="https://developers.openai.com/api/docs/guides/your-data/">API data controls</a>. Discard before stopping to avoid uploading. Cancelling after an upload starts cannot recall data already sent.</p>
     <h2>API key and preferences</h2>
-    <p>Your API key is saved in macOS Keychain and used to authenticate requests to OpenAI. Click the menu bar waveform and choose Manage next to OpenAI. Select Remove API key to delete the saved API key. Your model selection and consent preference stay on your Mac. To withdraw consent, clear the checkbox in OpenAI settings and click Save.</p>
+    <p>Murmur uses your API key to authenticate requests to OpenAI. Starting with build 14, TestFlight and App Store builds save the key in Murmur’s private part of macOS Keychain on this Mac. The key does not sync through iCloud. Local builds without a signed application identifier keep the key in memory until you quit.</p>
+    <p>To delete the current key, click the menu bar waveform, choose Manage next to OpenAI and select Remove API key. If you used build 13 or earlier, a separate copy may remain in your login Keychain. Murmur leaves that copy untouched to avoid password prompts. You can remove it in Keychain Access under login by looking for <code>sh.aak.murmur</code> and the account <code>OpenAI API key</code>.</p>
+    <p>Your model selection and consent preference stay on your Mac. To withdraw consent, clear the checkbox in OpenAI settings and click Save.</p>
     <h2>Keyboard and clipboard</h2>
     <p>Murmur checks Fn taps, the Shift modifier, Escape and intervening key presses and clicks locally. It uses these events to control recording and reduce accidental pastes. It does not log your keystrokes or send keyboard events to OpenAI. It checks the active app before simulating paste and, if requested, Return.</p>
     <p>Murmur keeps no transcript history. The transcript replaces your clipboard contents. Other apps, clipboard managers and Universal Clipboard may read or retain it. Copy something else to replace the current clipboard item. Text pasted or submitted to another app follows that app’s policies.</p>

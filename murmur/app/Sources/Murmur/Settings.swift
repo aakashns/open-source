@@ -4,6 +4,7 @@ import IOKit.hidsystem
 
 @Observable @MainActor
 final class Setup {
+    let apiKey = APIKeyStore()
     var hasKey = false
     var keyError: String?
     var microphone = AVCaptureDevice.authorizationStatus(for: .audio)
@@ -48,7 +49,7 @@ final class Setup {
 
     func checkKey() {
         do {
-            hasKey = try Keychain.read() != nil
+            hasKey = try apiKey.containsKey()
             keyError = nil
         } catch {
             keyError = error.localizedDescription
@@ -391,10 +392,15 @@ struct OpenAISetup: View {
                     Spacer()
                     Link("Get an API key ↗", destination: URL(string: "https://platform.openai.com/api-keys")!)
                 }
-                SecureField(setup.hasKey ? "Saved in Keychain · Replace API key" : "sk-…", text: $key)
+                SecureField(setup.hasKey ? "Replace API key" : "sk-…", text: $key)
                     .textFieldStyle(.plain).padding(12).grouped()
                 if let error = setup.keyError { Text(error).fontWeight(.medium) }
-                Text("Murmur saves your API key in Keychain on this Mac. OpenAI bills your account for transcription.")
+                if setup.apiKey.persists && setup.allowOpenAI && !setup.hasKey && setup.keyError == nil {
+                    Text("Please enter your OpenAI API key once more. Murmur no longer uses the login Keychain.")
+                }
+                Text(setup.apiKey.persists
+                     ? "Murmur saves your key in its private Keychain on this Mac. OpenAI bills you for transcription."
+                     : "This local build keeps your key only until you quit Murmur. OpenAI bills you for transcription.")
                     .foregroundStyle(.secondary)
             }
             Toggle("Allow Murmur to send my recordings to OpenAI for transcription", isOn: $consent)
@@ -405,7 +411,7 @@ struct OpenAISetup: View {
                 Link("Privacy", destination: privacy)
                 if setup.hasKey {
                     Button("Remove API key") { confirmRemoval = true }
-                        .confirmationDialog("Remove this API key from Keychain?", isPresented: $confirmRemoval,
+                        .confirmationDialog("Remove this API key from Murmur?", isPresented: $confirmRemoval,
                                             titleVisibility: .visible) {
                             Button("Remove API key", role: .destructive) { save(remove: true) }
                             Button("Cancel", role: .cancel) {}
@@ -427,8 +433,8 @@ struct OpenAISetup: View {
     private func save(remove: Bool = false) {
         guard remove || canSave else { return }
         do {
-            if remove { try Keychain.remove() }
-            else if !key.isEmpty { try Keychain.save(key) }
+            if remove { try setup.apiKey.remove() }
+            else if !key.isEmpty { try setup.apiKey.save(key) }
             setup.hasKey = !remove
             setup.allowOpenAI = !remove && consent
             setup.keyError = nil
