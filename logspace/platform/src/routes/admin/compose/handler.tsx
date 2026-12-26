@@ -16,6 +16,7 @@ import { LinkCard } from '../../../components/post.tsx'
 import { LinkPreviews } from '../../../data/link-previews/link-previews.ts'
 import { getFirstLink } from '../../../data/posts/caption.ts'
 import { PostCommands } from '../../../data/posts/commands.ts'
+import { markdownImageNames } from '../../../data/posts/markdown.ts'
 import { PostMedia } from '../../../data/posts/media.ts'
 import { newPostId, type PostIssue, type PostRecord } from '../../../data/posts/post.ts'
 import { PostQueries } from '../../../data/posts/queries.ts'
@@ -41,7 +42,6 @@ import {
   ComposerMedia,
   ComposerPreview,
   ComposerTools,
-  MarkdownAppend,
 } from './page.tsx'
 
 const postNotFound = message(
@@ -162,18 +162,19 @@ const editPost = adminOnly(() =>
 // form: saving the post removes it, and so does closing the composer (discardComposer).
 const updateComposerMedia = adminOnly(() =>
   Effect.gen(function* () {
-    let { values, uploads, issues, published, linkCard, pendingImages } = yield* readComposer
+    let { values, uploads, issues, published, linkCard, markdownAppend } = yield* readComposer
     let rejected = yield* (yield* PostCommands).upload(values.id, uploads).pipe(
       Effect.as([]),
       Effect.catchTag('PostRejected', (error) => Effect.succeed(error.issues)),
     )
-    // The next preview checks the names against any edits made during upload.
-    if (pendingImages) {
+    // Appending to the current text triggers a fresh preview, including any edits made
+    // while uploading. Reset the picker before that preview posts the form again.
+    if (markdownAppend !== undefined) {
       return patch(
         [COMPOSER_IDS.issues, <ComposerIssues issues={[...issues, ...rejected]} />],
         [
           COMPOSER_IDS.tools,
-          <ComposerTools markdown pending={rejected.length ? [] : pendingImages.names} />,
+          <ComposerTools markdown append={rejected.length ? '' : markdownAppend} />,
         ],
       )
     }
@@ -213,17 +214,12 @@ const COMPOSER_TOO_LARGE =
 // The preview, for what's typed. The composer doesn't ask for one while files are uploading.
 const previewComposer = adminOnly(() =>
   Effect.gen(function* () {
-    let { values, published, linkCard, pendingImages } = yield* readComposer
-    let preview = (
-      <ComposerPreview {...yield* composerProps(values, published, undefined, linkCard)} />
-    )
-    if (pendingImages?.names.length && /^\d+$/.test(pendingImages.revision)) {
-      return patch(
-        [`pending-${pendingImages.revision}`, <MarkdownAppend text={pendingImages.append} />],
-        [COMPOSER_IDS.preview, preview, 'inner'],
-      )
-    }
-    return patch([COMPOSER_IDS.preview, preview, 'inner'])
+    let { values, published, linkCard } = yield* readComposer
+    return patch([
+      COMPOSER_IDS.preview,
+      <ComposerPreview {...yield* composerProps(values, published, undefined, linkCard)} />,
+      'inner',
+    ])
   }),
 )
 
@@ -248,6 +244,11 @@ const saveComposer = adminOnly(() =>
   Effect.gen(function* () {
     let { values, uploads, issues, published } = yield* readComposer
     let post = yield* composed(values, published)
+    // Publish only files the finished post uses. Unused uploads stay private and are cleaned up.
+    if (post.type === 'markdown' && post.images) {
+      let used = markdownImageNames(post.markdown)
+      post = { ...post, images: post.images.filter((name) => used.has(name)) }
+    }
     if (post.type === 'text' && post.caption === '' && issues.length === 0) {
       let empty = [{ message: 'Write something, or add photos or a video.' }]
       return yield* composePage(values, published, empty)

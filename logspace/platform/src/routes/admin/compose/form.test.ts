@@ -40,30 +40,21 @@ describe('the composer', () => {
     })
   })
 
-  it('adds only new inline images, leaving paths and descriptions in pasted Markdown alone', () => {
-    let draft = [
-      'Hiking',
-      '![Trail](a.jpg "View")',
-      '![Lake][water]',
-      '[water]: <./My Photo.JPG>',
-      '```md\n![Example](demo.jpg)\n```',
-      '![Remote](https://example.org/demo.jpg)',
-    ].join('\n\n')
-    let data = form([['markdown', draft]])
-    for (let file of ['a.jpg', 'My Photo.JPG', 'demo.jpg', 'A [peak] (2).png']) {
-      data.append('image_uploads', new File(['image'], file))
-    }
-    let { values, issues } = readComposeForm(data, ID, [])
+  it('appends one tag per image even if the draft already references it', () => {
+    let draft = 'Hiking\n\n![Trail](a.jpg)'
+    let { values, issues } = readComposeForm(
+      form([
+        ['markdown', draft],
+        ['image_uploads', new File(['a'], 'a.jpg')],
+        ['image_uploads', new File(['b'], 'A [peak] (2).png')],
+      ]),
+      ID,
+      [],
+    )
     expect(issues).toEqual([])
     expect(values.markdown).toBe(
-      draft + '\n\n![demo.jpg](demo.jpg)\n\n![A \\[peak\\] (2).png](A%20%5Bpeak%5D%20%282%29.png)',
+      draft + '\n\n![a.jpg](a.jpg)\n\n![A \\[peak\\] (2).png](A%20%5Bpeak%5D%20%282%29.png)',
     )
-    let saved = readComposeForm(
-      form([['markdown', values.markdown ?? '']]),
-      ID,
-      values.images ?? [],
-    )
-    expect(saved.values.images).toEqual(['a.jpg', 'My Photo.JPG', 'demo.jpg', 'A [peak] (2).png'])
   })
 
   it('gives each pasted image a fresh ID and preserves the extension', () => {

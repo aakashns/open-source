@@ -98,7 +98,7 @@ export function ComposePage(props: ComposerProps): Html {
         action={urls.admin.savePost()}
         enctype="multipart/form-data"
         class="composer"
-        data-signals={`{_markdown: ${markdown}, _revision: 0}`}
+        data-signals={`{_markdown: ${markdown}}`}
       >
         <input type="hidden" name="post_id" value={values.id} />
         <WritingInput values={values} />
@@ -332,45 +332,23 @@ function RemoveButton(props: { file: string; label: string; text?: boolean | und
 // as typing cancels a pending preview of the old format.
 const REFRESH_PREVIEW = `queueMicrotask(() => el.form.writing.dispatchEvent(new Event('input')))`
 const TOGGLE_MARKDOWN = `$_markdown = !$_markdown; el.form.writing.focus(); ${REFRESH_PREVIEW}`
-
-// The preview has already rendered the new lines. Append them once, in place of
-// the pending fields, without moving the cursor or triggering another preview.
-export function MarkdownAppend({ text }: { text: string }): Html {
-  return (
-    <input
-      type="hidden"
-      data-append={text}
-      data-init="const text = el.form.writing; text.setRangeText(el.dataset.append, text.value.length, text.value.length)"
-    />
-  )
-}
+// Append to the live draft, preserving edits and the selection during the upload.
+const APPEND_IMAGES = `const text = el.form.writing; text.setRangeText(el.dataset.append, text.value.length, text.value.length); ${REFRESH_PREVIEW}`
 
 // The buttons that add media. They're the same for every post, so they can always be sent again
 // to empty their file inputs: with a video, the photo button adds its poster, and the video
 // button replaces it. Photos pasted or dropped go through the photo button.
 export function ComposerTools({
   markdown = false,
-  pending,
+  append,
 }: {
   markdown?: boolean
-  pending?: readonly string[]
+  append?: string
 }): Html {
   return (
     <div id={COMPOSER_IDS.tools} class="composer-tools">
-      {pending ? (
-        <div hidden>
-          {pending.map((name) => (
-            <input type="hidden" name="pending_image" value={name} />
-          ))}
-          {/* Change the target on every edit, before the throttled preview runs. A stale
-              answer then leaves the names in place for the next preview. */}
-          <input
-            type="hidden"
-            name="image_revision"
-            data-on:input__window__capture="el.value = ++$_revision; el.parentElement.id = 'pending-' + el.value"
-            data-init={REFRESH_PREVIEW}
-          />
-        </div>
+      {append !== undefined ? (
+        <input type="hidden" data-append={append} data-init={APPEND_IMAGES} />
       ) : null}
       <MediaPicker label="Add photos" name="image_uploads" accept="image/*" multiple takesDrops>
         <ImageIcon />

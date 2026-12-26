@@ -5,7 +5,6 @@
 // is page.tsx.
 import { Array as Arr } from 'effect'
 
-import { markdownImageNames } from '../../../data/posts/markdown.ts'
 import {
   isPostFileName,
   isUploadableFileName,
@@ -31,8 +30,8 @@ export interface ComposeForm {
   values: ComposeValues
   uploads: { name: string; file: File }[]
   issues: PostIssue[]
-  // Newly uploaded names travel to the next preview, which sees the latest draft.
-  pendingImages?: { names: string[]; append: string; revision: string }
+  // Only the new lines, for the browser to append without overwriting newer edits.
+  markdownAppend?: string
 }
 
 // The composer's values for a published post, to edit it.
@@ -101,11 +100,6 @@ export function readComposeForm(
   let images = chosen('image_uploads')
   let [videoFile] = chosen('video_upload')
   if (markdown) {
-    let draft = text('markdown')
-    let references = markdownImageNames('# ' + draft)
-    let available = (name: string) => taken.has(name) && isUploadableFileName(name, 'image')
-    let names = fileNames('pending_image').filter(available)
-    let append = ''
     if (text('caption') || photos.length || video || text('poster') || videoFile) {
       issues.push({
         message: 'Markdown posts can’t include a separate caption, photo gallery or video.',
@@ -113,18 +107,13 @@ export function readComposeForm(
     } else {
       for (let image of images) upload(image, 'image')
       for (let image of chosen('pasted_images')) upload(image, 'image', true)
-      names.push(...uploads.map(({ name }) => name))
-      for (let name of names) {
-        if (references.has(name)) continue
-        append += '\n\n' + imageTag(name)
-        references.add(name)
-      }
     }
-    // Only publish files still in use, so deleting a tag also removes its file on save.
-    let files = [...references].filter(available)
+    let names = uploads.map(({ name }) => name)
+    let append = names.map((name) => '\n\n' + imageTag(name)).join('')
+    let files = [...stored.filter((name) => isUploadableFileName(name, 'image')), ...names]
     return {
-      values: { id, caption: '', markdown: draft + append, images: files, photos: [] },
-      pendingImages: { names, append, revision: text('image_revision') },
+      values: { id, caption: '', markdown: text('markdown') + append, images: files, photos: [] },
+      markdownAppend: append,
       uploads,
       issues,
     }

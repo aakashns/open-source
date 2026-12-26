@@ -338,24 +338,22 @@ test('Markdown keeps one draft, previews it in full and links long posts from th
   await expect(page.locator('.excerpt')).toHaveCount(0)
 })
 
-test('Markdown uploads use relative names, fill existing images and give pastes fresh names', async ({
-  page,
-}) => {
+test('Markdown uploads use relative filenames and give pastes fresh names', async ({ page }) => {
   await openComposer(page)
   await page.getByRole('button', { name: 'Markdown' }).click()
   const input = page.getByRole('textbox', { name: 'Markdown' })
-  const draft = 'Field notes\n\n![The trail](./hike-1.jpg)\n\nAbove the clouds.'
+  const draft = 'Field notes\n\nAbove the clouds.'
   await input.fill(draft)
-  await expect(page.locator('.markdown')).toContainText('The trail')
   await upload(page, 'Add photos', photo)
   await loadedImages(page, '.markdown img', 1)
-  await expect(input).toHaveValue(draft)
-  await expect(page.getByRole('img', { name: 'The trail' })).toHaveAttribute(
+  const picked = draft + '\n\n![hike-1.jpg](hike-1.jpg)'
+  await expect(input).toHaveValue(picked)
+  await expect(page.getByRole('img', { name: 'hike-1.jpg' })).toHaveAttribute(
     'src',
     /^\/admin\/posts\/\w+\/files\/hike-1.jpg$/,
   )
   await transfer(page, 'drop', [secondPhoto])
-  const dropped = draft + '\n\n![hike-2.jpg](hike-2.jpg)'
+  const dropped = picked + '\n\n![hike-2.jpg](hike-2.jpg)'
   await expect(input).toHaveValue(dropped)
   await loadedImages(page, '.markdown img', 2)
   await transfer(page, 'paste', [photo])
@@ -366,7 +364,7 @@ test('Markdown uploads use relative names, fill existing images and give pastes 
   await publish(page)
   const url = page.url()
   await loadedImages(page, '.markdown img', 3)
-  await expect(page.getByRole('img', { name: 'The trail' })).toHaveJSProperty(
+  await expect(page.getByRole('img', { name: 'hike-1.jpg' })).toHaveJSProperty(
     'src',
     url + '/hike-1.jpg',
   )
@@ -377,53 +375,23 @@ test('Markdown uploads use relative names, fill existing images and give pastes 
   await loadedImages(page, '.markdown img', 3)
 })
 
-test('Markdown checks references added or removed during an upload', async ({ page }) => {
+test('a Markdown upload appends to the live draft even when typing continues', async ({ page }) => {
   await openComposer(page)
   await page.getByRole('button', { name: 'Markdown' }).click()
   const input = page.getByRole('textbox', { name: 'Markdown' })
-  await input.fill('First\n\n![Old caption](hike-2.jpg)')
+  await input.fill('First')
   const held = Promise.withResolvers<void>()
   await page.route('**/admin/posts/media', async (route) => {
     await held.promise
     await route.continue()
   })
-  await page.getByLabel('Add photos').setInputFiles([photo, secondPhoto])
+  await page.getByLabel('Add photos').setInputFiles(photo)
   await expect(page.getByRole('button', { name: 'Post', exact: true })).toBeDisabled()
-  const edited = 'First and second\n\n![My caption](hike-1.jpg)'
+  const edited = 'First and second\n\n![My caption](./hike-1.jpg)'
   await input.fill(edited)
   held.resolve()
-  await expect(input).toHaveValue(edited + '\n\n![hike-2.jpg](hike-2.jpg)')
-  await expect(page.locator('.markdown h1')).toHaveText('First and second')
+  await expect(input).toHaveValue(edited + '\n\n![hike-1.jpg](hike-1.jpg)')
   await loadedImages(page, '.markdown img', 2)
-  await expect(page.getByRole('img', { name: 'My caption' })).toBeVisible()
-})
-
-test('a late preview cannot append a duplicate image after a matching edit', async ({ page }) => {
-  await openComposer(page)
-  await page.getByRole('button', { name: 'Markdown' }).click()
-  const input = page.getByRole('textbox', { name: 'Markdown' })
-  await input.fill('Notes')
-  await expect(page.locator('.markdown h1')).toHaveText('Notes')
-  const pending = Promise.withResolvers<void>()
-  const release = Promise.withResolvers<void>()
-  let pendingSeen = false
-  await page.route('**/admin/posts/preview', async (route) => {
-    if (route.request().postData()?.includes('pending_image') && !pendingSeen) {
-      pendingSeen = true
-      const response = await route.fetch()
-      pending.resolve()
-      await release.promise
-      await route.fulfill({ response })
-    } else await route.continue()
-  })
-  await upload(page, 'Add photos', photo)
-  await pending.promise
-  const edited = 'Notes\n\n![My caption](hike-1.jpg)'
-  await input.fill(edited)
-  release.resolve()
-  await expect(page.getByRole('img', { name: 'My caption' })).toBeVisible()
-  await expect(page.locator('input[name=pending_image]')).toHaveCount(0)
-  await expect(input).toHaveValue(edited)
 })
 
 test('pasted Markdown keeps HTML inert in preview, post, feed and editor', async ({ page }) => {
