@@ -31,7 +31,7 @@ function perMillion(value) {
 
 document.querySelector("main").classList.add("with-prices");
 
-window.addEventListener("load", async () => {
+async function loadPrices() {
   try {
     const response = await fetch("https://openrouter.ai/api/v1/models", {
       signal: AbortSignal.timeout(10000),
@@ -45,7 +45,10 @@ window.addEventListener("load", async () => {
       const name = link.querySelector("strong").textContent;
       const lab = link.querySelector("[data-lab]").dataset.lab;
       const slug = aliases[name] ?? name.toLowerCase().replaceAll(" ", "-");
-      const price = prices.get(providers[lab] + "/" + slug);
+      const entry = prices.get(providers[lab] + "/" + slug);
+      // Request-only models such as Lyria report zeroes for both token rates.
+      const price = entry?.request > 0 && entry.prompt === "0" && entry.completion === "0"
+        ? undefined : entry;
       const rates = document.createElement("small");
       rates.className = "rates";
       rates.title = "Base prices in USD per million tokens";
@@ -67,4 +70,6 @@ window.addEventListener("load", async () => {
     // Keep the original release list usable when the catalog is offline.
     document.querySelector("main").classList.remove("with-prices");
   }
-}, { once: true });
+}
+
+loadPrices();
