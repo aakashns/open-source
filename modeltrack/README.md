@@ -20,7 +20,7 @@ directly from `site/public`. No build or service restart is needed for static ed
 
 ## Prices
 
-After the page loads, the browser requests OpenRouter's public model catalog.
+As soon as the HTML is parsed, the browser requests OpenRouter's public model catalog.
 The three rates are base input, cache read and output in USD per million tokens.
 Long-context tiers, cache writes, image fees and other charges can differ.
 An em dash means the rate is missing. For a model whose name differs from the
