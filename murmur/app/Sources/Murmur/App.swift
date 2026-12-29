@@ -1,5 +1,6 @@
 import AppKit
 import SwiftUI
+import ServiceManagement
 
 @main @MainActor
 final class App: NSObject, NSApplicationDelegate, NSWindowDelegate {
@@ -37,13 +38,38 @@ final class App: NSObject, NSApplicationDelegate, NSWindowDelegate {
             // Stop the in-flight task before its continuation can change the clipboard.
             if recorder != nil || upload != nil { cancel() }
         }
+        let openLoginItems = configureLogin()
         setup.checkKey()
         checkPermissions()
         if !setup.ready { showSetup() }
+        if openLoginItems { SMAppService.openSystemSettingsLoginItems() }
         let center = NSWorkspace.shared.notificationCenter
         for name in [NSWorkspace.willSleepNotification, NSWorkspace.sessionDidResignActiveNotification] {
             center.addObserver(self, selector: #selector(cancel), name: name, object: nil)
         }
+    }
+
+    // Open System Settings after setup so the editor doesn't steal focus.
+    private func configureLogin() -> Bool {
+        var openLoginItems = false
+        let login = LoginItem()
+        login.configureOnFirstLaunch {
+            NSApp.activate(ignoringOtherApps: true)
+            let alert = LoginItem.welcomeAlert()
+            return alert.runModal() == .alertFirstButtonReturn
+                && (alert.accessoryView as? NSButton)?.state == .on
+        } approvalRequired: {
+            let alert = NSAlert()
+            alert.messageText = "Allow Murmur to open at login"
+            alert.informativeText = "Turn on Murmur in System Settings → General → Login Items to finish enabling Open at Login."
+            alert.addButton(withTitle: "Open Login Items")
+            alert.addButton(withTitle: "Later").keyEquivalent = "\u{1b}"
+            openLoginItems = alert.runModal() == .alertFirstButtonReturn
+        }
+        if let error = login.error {
+            bubble.show(.notice("Couldn’t change Open at Login. " + error))
+        }
+        return openLoginItems
     }
 
     func applicationShouldHandleReopen(_ sender: NSApplication, hasVisibleWindows flag: Bool) -> Bool {
