@@ -102,13 +102,13 @@ private final class TestLoginService: LoginService {
             #expect(service.requests.isEmpty)
             prompts += 1
             return accept
-        }
+        } approvalRequired: { Issue.record("Unexpected approval prompt") }
         #expect(item.enabled == accept)
         service.status = .notRegistered
         LoginItem(service: service).configureOnFirstLaunch(defaults: defaults) {
             prompts += 1
             return true
-        }
+        } approvalRequired: { Issue.record("Unexpected approval prompt") }
         #expect(prompts == 1)
         #expect(service.requests == (accept ? [true] : []))
     }
@@ -124,7 +124,25 @@ private final class TestLoginService: LoginService {
         LoginItem(service: service).configureOnFirstLaunch(defaults: defaults) {
             Issue.record("Unexpected welcome prompt")
             return false
-        }
+        } approvalRequired: { Issue.record("Unexpected approval prompt") }
         #expect(service.requests.isEmpty)
     }
+}
+
+@Test @MainActor func firstLaunchOffersApprovalOnlyForANewRegistration() throws {
+    let suite = UUID().uuidString
+    let defaults = try #require(UserDefaults(suiteName: suite))
+    defer { defaults.removePersistentDomain(forName: suite) }
+    let service = TestLoginService()
+    service.registrationStatus = .requiresApproval
+    var offers = 0
+    for _ in 0..<2 {
+        LoginItem(service: service).configureOnFirstLaunch(defaults: defaults) {
+            true
+        } approvalRequired: {
+            offers += 1
+        }
+    }
+    #expect(offers == 1)
+    #expect(service.requests == [true])
 }

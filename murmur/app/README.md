@@ -25,7 +25,7 @@ The default local build is ad hoc signed and keeps your API key in memory only u
 
 ## First run
 
-**Open at Login** is checked by default on the welcome screen. Click **Continue** to start Murmur automatically when you log in to your Mac, or uncheck it first to start Murmur manually. You can change this from the menu bar waveform. If macOS requires approval, choose **Enable in Settings** and allow Murmur under Login Items.
+**Open at Login** is checked by default on the welcome screen. Click **Continue** to start Murmur automatically when you log in to your Mac, or uncheck it first to start Murmur manually. You can change this from the menu bar waveform. If macOS requires approval, choose **Open Login Items** and turn on Murmur. If you choose **Later**, use **Enable in Settings** in the menu bar panel when you’re ready.
 
 1. If macOS also responds to Fn, choose **Do Nothing** for the Fn/Globe action under System Settings → Keyboard.
 2. Enter your OpenAI API key in **Set up OpenAI**, allow transcription and save. You can reopen setup from the menu bar waveform. Choose a model in the panel. The default is [gpt-transcribe](https://developers.openai.com/api/docs/guides/speech-to-text). OpenAI lists the other models as legacy.

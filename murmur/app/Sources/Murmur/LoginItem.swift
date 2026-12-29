@@ -25,12 +25,15 @@ final class LoginItem {
     var enabled: Bool { status == .enabled }
 
     // Remember only that the choice was offered. macOS owns the actual setting.
-    func configureOnFirstLaunch(defaults: UserDefaults = .standard, choose: () -> Bool) {
+    func configureOnFirstLaunch(defaults: UserDefaults = .standard, choose: () -> Bool,
+                                approvalRequired: () -> Void) {
         let key = "didChooseOpenAtLogin"
         guard !defaults.bool(forKey: key) else { return }
         defaults.set(true, forKey: key)
         guard status == .notRegistered || status == .notFound else { return }
-        if choose() { setEnabled(true) }
+        guard choose() else { return }
+        setEnabled(true)
+        if status == .requiresApproval { approvalRequired() }
     }
 
     static func welcomeAlert() -> NSAlert {
