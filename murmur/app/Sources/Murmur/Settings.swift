@@ -1,4 +1,5 @@
 import SwiftUI
+import ServiceManagement
 import AVFoundation
 import IOKit.hidsystem
 
@@ -204,6 +205,7 @@ struct ControlPanel: View {
     let resumeSetup: () -> Void
     @AppStorage(Model.preference) private var model = Model.transcribe
     @State private var showPermissions = false
+    @State private var loginItem = LoginItem()
 
     var body: some View {
         VStack(spacing: 16) {
@@ -286,6 +288,25 @@ struct ControlPanel: View {
                             Image(systemName: "chevron.up.chevron.down").font(.caption)
                         }.foregroundStyle(.secondary)
                     }.menuStyle(.borderlessButton).menuIndicator(.hidden).fixedSize()
+                }
+                Divider()
+                if loginItem.status == .requiresApproval {
+                    Button { SMAppService.openSystemSettingsLoginItems() } label: {
+                        row("Open at Login", icon: "power") {
+                            Text("Enable in Settings").foregroundStyle(.secondary)
+                            Image(systemName: "arrow.up.right").font(.caption)
+                        }
+                    }.help("Allow Murmur in System Settings → General → Login Items")
+                } else {
+                    Toggle(isOn: Binding(get: { loginItem.enabled }, set: { loginItem.setEnabled($0) })) {
+                        row("Open at Login", icon: "power") { EmptyView() }
+                    }
+                    .toggleStyle(.switch).controlSize(.small).tint(.accentColor)
+                    if let error = loginItem.error {
+                        Text("Couldn’t change Open at Login. " + error)
+                            .font(.caption).foregroundStyle(.secondary)
+                            .fixedSize(horizontal: false, vertical: true).padding(.bottom, 12)
+                    }
                 }
             }.disabled(setup.activity != .idle).grouped()
 
