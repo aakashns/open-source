@@ -1,4 +1,4 @@
-import Foundation
+import AppKit
 import ServiceManagement
 import Testing
 @testable import Murmur
@@ -23,7 +23,7 @@ private final class TestLoginService: LoginService {
     }
 }
 
-@Test @MainActor func loginIsOptInAndFollowsMacOSAcrossPanelOpenings() {
+@Test @MainActor func loginFollowsMacOSAcrossPanelOpenings() {
     let service = TestLoginService()
     let item = LoginItem(service: service)
     #expect(!item.enabled)
@@ -79,4 +79,52 @@ private final class TestLoginService: LoginService {
     item.setEnabled(true)
     #expect(!item.enabled)
     #expect(item.error != nil)
+}
+
+@Test @MainActor func welcomeStartsChecked() throws {
+    _ = NSApplication.shared
+    let alert = LoginItem.welcomeAlert()
+    let checkbox = try #require(alert.accessoryView as? NSButton)
+    #expect(checkbox.title == "Open at Login")
+    #expect(checkbox.state == .on)
+    #expect(alert.buttons.first?.title == "Continue")
+}
+
+@Test @MainActor func firstLaunchRespectsTheChoiceAndNeverReenablesLogin() throws {
+    for accept in [true, false] {
+        let suite = UUID().uuidString
+        let defaults = try #require(UserDefaults(suiteName: suite))
+        defer { defaults.removePersistentDomain(forName: suite) }
+        let service = TestLoginService()
+        let item = LoginItem(service: service)
+        var prompts = 0
+        item.configureOnFirstLaunch(defaults: defaults) {
+            #expect(service.requests.isEmpty)
+            prompts += 1
+            return accept
+        }
+        #expect(item.enabled == accept)
+        service.status = .notRegistered
+        LoginItem(service: service).configureOnFirstLaunch(defaults: defaults) {
+            prompts += 1
+            return true
+        }
+        #expect(prompts == 1)
+        #expect(service.requests == (accept ? [true] : []))
+    }
+}
+
+@Test @MainActor func existingSystemChoiceSkipsWelcome() throws {
+    for status in [SMAppService.Status.enabled, .requiresApproval] {
+        let suite = UUID().uuidString
+        let defaults = try #require(UserDefaults(suiteName: suite))
+        defer { defaults.removePersistentDomain(forName: suite) }
+        let service = TestLoginService()
+        service.status = status
+        LoginItem(service: service).configureOnFirstLaunch(defaults: defaults) {
+            Issue.record("Unexpected welcome prompt")
+            return false
+        }
+        #expect(service.requests.isEmpty)
+    }
 }

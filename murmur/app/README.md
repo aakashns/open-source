@@ -25,12 +25,12 @@ The default local build is ad hoc signed and keeps your API key in memory only u
 
 ## First run
 
+**Open at Login** is checked by default on the welcome screen. Click **Continue** to start Murmur automatically when you log in to your Mac, or uncheck it first to start Murmur manually. You can change this from the menu bar waveform. If macOS requires approval, choose **Enable in Settings** and allow Murmur under Login Items.
+
 1. If macOS also responds to Fn, choose **Do Nothing** for the Fn/Globe action under System Settings → Keyboard.
 2. Enter your OpenAI API key in **Set up OpenAI**, allow transcription and save. You can reopen setup from the menu bar waveform. Choose a model in the panel. The default is [gpt-transcribe](https://developers.openai.com/api/docs/guides/speech-to-text). OpenAI lists the other models as legacy.
 3. Allow Microphone for recording, then Accessibility for paste and Return. If Murmur is missing from the Accessibility list, drag the app icon from the setup window into the list or use **+** to select the running copy. Enable Input Monitoring only if Murmur still asks for it to detect Fn and Escape. Choose **Quit & Reopen** if macOS asks. The setup window closes when Murmur is ready.
 4. Close the panel and click a text field. Tap Fn, say a short phrase and tap Fn again. The same panel offers recording, discard, model and permission controls. Use **OpenAI → Manage** to change your API key or withdraw consent.
-
-To start Murmur automatically when you log in to your Mac, click the menu bar waveform and turn on **Open at Login**. It’s off by default. If macOS requires approval, choose **Enable in Settings** and allow Murmur under Login Items. Turn the switch off to stop automatic launches.
 
 Other Fn combinations and holds longer than 650 ms are ignored. If the frontmost app changes, secure input is active, or a key or mouse click intervenes, Murmur leaves the result on the clipboard for manual paste. The sandbox prevents direct inspection of another app’s text field. Programmatic focus changes within an app can go undetected. macOS cannot confirm whether a paste was accepted.
 

@@ -1,3 +1,4 @@
+import AppKit
 import Observation
 import ServiceManagement
 
@@ -22,6 +23,27 @@ final class LoginItem {
     }
 
     var enabled: Bool { status == .enabled }
+
+    // Remember only that the choice was offered. macOS owns the actual setting.
+    func configureOnFirstLaunch(defaults: UserDefaults = .standard, choose: () -> Bool) {
+        let key = "didChooseOpenAtLogin"
+        guard !defaults.bool(forKey: key) else { return }
+        defaults.set(true, forKey: key)
+        guard status == .notRegistered || status == .notFound else { return }
+        if choose() { setEnabled(true) }
+    }
+
+    static func welcomeAlert() -> NSAlert {
+        let alert = NSAlert()
+        alert.messageText = "Welcome to Murmur"
+        alert.informativeText = "Start Murmur when you log in to your Mac so Fn is ready for dictation. You can change this from the menu bar."
+        let checkbox = NSButton(checkboxWithTitle: "Open at Login", target: nil, action: nil)
+        checkbox.state = .on
+        checkbox.sizeToFit()
+        alert.accessoryView = checkbox
+        alert.addButton(withTitle: "Continue")
+        return alert
+    }
 
     func setEnabled(_ requested: Bool) {
         error = nil

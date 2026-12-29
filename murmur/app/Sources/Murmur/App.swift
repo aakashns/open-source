@@ -37,12 +37,26 @@ final class App: NSObject, NSApplicationDelegate, NSWindowDelegate {
             // Stop the in-flight task before its continuation can change the clipboard.
             if recorder != nil || upload != nil { cancel() }
         }
+        configureLogin()
         setup.checkKey()
         checkPermissions()
         if !setup.ready { showSetup() }
         let center = NSWorkspace.shared.notificationCenter
         for name in [NSWorkspace.willSleepNotification, NSWorkspace.sessionDidResignActiveNotification] {
             center.addObserver(self, selector: #selector(cancel), name: name, object: nil)
+        }
+    }
+
+    private func configureLogin() {
+        let login = LoginItem()
+        login.configureOnFirstLaunch {
+            NSApp.activate(ignoringOtherApps: true)
+            let alert = LoginItem.welcomeAlert()
+            return alert.runModal() == .alertFirstButtonReturn
+                && (alert.accessoryView as? NSButton)?.state == .on
+        }
+        if let error = login.error {
+            bubble.show(.notice("Couldn’t change Open at Login. " + error))
         }
     }
 
