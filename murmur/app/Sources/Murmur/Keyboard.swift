@@ -3,7 +3,18 @@ import OSLog
 import Carbon.HIToolbox
 
 enum DictationShortcut: Equatable {
-    case toggle, pasteAndReturn
+    case fn, shiftFn
+
+    enum Action: Equatable {
+        case start, stop(submit: Bool)
+    }
+
+    func action(isRecording: Bool) -> Action? {
+        switch self {
+        case .fn: isRecording ? .stop(submit: true) : .start
+        case .shiftFn: isRecording ? .stop(submit: false) : nil
+        }
+    }
 }
 
 struct FnTap {
@@ -36,7 +47,7 @@ struct FnTap {
         }
         defer { cancel() }
         guard let start = pressedAt, (0...0.65).contains(time - start) else { return nil }
-        return shifted ? .pasteAndReturn : .toggle
+        return shifted || flags.contains(.maskShift) ? .shiftFn : .fn
     }
 }
 
