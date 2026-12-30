@@ -13,6 +13,7 @@ export const POST_PAGE_STYLES = POST_STYLES + stylesheet(css)
 // A post on its own page.
 export function PostPage(props: {
   post: Post
+  showResults: boolean
   siteUrl: string
   preview?: LinkPreview | undefined
 }): Html {
@@ -22,6 +23,13 @@ export function PostPage(props: {
       <PostMeta post={post} siteUrl={siteUrl} />
       <PostText post={post} siteUrl={siteUrl} />
       <PostMedia post={post} preview={preview} priority />
+      {props.showResults ? (
+        <div
+          id="share-results"
+          data-src={urls.admin.bufferReceipts(post.id)}
+          data-init="@get(el.dataset.src)"
+        />
+      ) : null}
       <Button href={urls.home()} variant="ghost" size="sm" class="back-home">
         ← Back to Home
       </Button>

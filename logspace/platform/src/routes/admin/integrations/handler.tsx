@@ -1,9 +1,10 @@
-// The services the site connects to, at /admin/integrations: Cloudflare Turnstile and email. Each
+// The services the site connects to, at /admin/integrations: Turnstile, email and Buffer. Each
 // has a section of the page, with forms that post to its own URLs, so saving one never touches
 // another.
 import { Effect } from 'effect'
 import { HttpRouter } from 'effect/http'
 
+import { BufferIntegration } from '../../../data/buffer/buffer.ts'
 import { SiteConfigCommands } from '../../../data/site/commands.ts'
 import { Email } from '../../../data/site/email.ts'
 import { SiteConfigQueries } from '../../../data/site/queries.ts'
@@ -15,6 +16,7 @@ import { AdminAuth, type AdminSession } from '../../../lib/http/admin-session.ts
 import { urls } from '../../../lib/urls.ts'
 import { adminOnly, adminPage } from '../admin.tsx'
 import {
+  type BufferSectionProps,
   type EmailSectionProps,
   type EmailTest,
   INTEGRATIONS_PAGE_STYLES,
@@ -30,6 +32,7 @@ const FORM_LIMIT = SMALL_FORM_LIMIT
 const integrationsPage = (
   sections: {
     turnstile?: Omit<TurnstileSectionProps, 'status'>
+    buffer?: Omit<BufferSectionProps, 'channels' | 'unreadable'>
     email?: Omit<EmailSectionProps, 'status'>
   },
   status: number = 200,
@@ -37,11 +40,15 @@ const integrationsPage = (
   Effect.gen(function* () {
     let site = yield* (yield* SiteConfigQueries).saved
     let turnstileStatus = yield* (yield* Turnstile).status(site.turnstile)
+    let unreadable = site.buffer
+      ? !(yield* (yield* BufferIntegration).readable(site.buffer))
+      : false
     let emailStatus = yield* (yield* Email).status(site.email)
     return yield* adminPage(
       'Integrations',
       <IntegrationsPage
         turnstile={{ ...sections.turnstile, status: turnstileStatus }}
+        buffer={{ ...sections.buffer, channels: site.buffer?.channels, unreadable }}
         email={{ ...sections.email, status: emailStatus }}
       />,
       {
@@ -55,6 +62,11 @@ const integrationsPage = (
 
 // What was done is shown once, on the page it leads back to.
 const FLASHES = {
+  bufferSaved: {
+    buffer: { notice: 'Connected. Choose where to share each new post in the composer.' },
+  },
+  bufferRefreshed: { buffer: { notice: 'Channels refreshed.' } },
+  bufferRemoved: { buffer: { notice: 'Disconnected and the API key removed.' } },
   turnstileSaved: { turnstile: { notice: 'saved' } },
   turnstileRemoved: { turnstile: { notice: 'removed' } },
   emailSaved: { email: { notice: 'saved' } },
@@ -216,8 +228,31 @@ function testStatus(result: EmailTest): number {
   }
 }
 
+const connectBuffer = (refresh: boolean) =>
+  adminOnly((session) =>
+    Effect.gen(function* () {
+      let key = refresh ? undefined : formText(yield* readForm(FORM_LIMIT), 'apiKey')
+      return yield* (yield* SiteConfigCommands).saveBuffer(key).pipe(
+        Effect.flatMap(() => doneRedirect(session, refresh ? 'bufferRefreshed' : 'bufferSaved')),
+        Effect.catchTag('BufferFailure', (error) =>
+          integrationsPage({ buffer: { error: error.message } }, 400),
+        ),
+      )
+    }),
+  )
+
+const removeBuffer = adminOnly((session) =>
+  Effect.gen(function* () {
+    yield* (yield* SiteConfigCommands).removeIntegration('buffer')
+    return yield* doneRedirect(session, 'bufferRemoved')
+  }),
+)
+
 export const IntegrationRoutes = HttpRouter.addAll([
   HttpRouter.route('GET', '/admin/integrations', showIntegrations),
+  HttpRouter.route('POST', '/admin/integrations/buffer', connectBuffer(false)),
+  HttpRouter.route('POST', '/admin/integrations/buffer/refresh', connectBuffer(true)),
+  HttpRouter.route('POST', '/admin/integrations/buffer/remove', removeBuffer),
   HttpRouter.route('POST', '/admin/integrations/turnstile', saveTurnstile),
   HttpRouter.route('POST', '/admin/integrations/turnstile/remove', removeTurnstile),
   HttpRouter.route('POST', '/admin/integrations/turnstile/verify', verifyTurnstile),

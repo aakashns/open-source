@@ -19,17 +19,20 @@ import type { Array as Arr } from 'effect'
 
 import type { Child, Html } from '#jsx/jsx-runtime'
 
+import { BufferAccount, BUFFER_STYLES } from '../../../components/buffer.tsx'
 import { Tooltip } from '../../../components/controls.tsx'
 import { CloseIcon, ImageIcon, MarkdownIcon, VideoIcon } from '../../../components/icons.tsx'
 import { PostText, LinkCard, POST_STYLES, PostMedia, PostMeta } from '../../../components/post.tsx'
 import { stylesheet } from '../../../components/stylesheet.ts'
 import { Button } from '../../../components/ui/button.tsx'
+import { Checkbox, CHECKBOX_STYLES } from '../../../components/ui/checkbox.tsx'
 import {
   DialogClose,
   DialogContent,
   DialogFooter,
   DIALOG_STYLES,
 } from '../../../components/ui/dialog.tsx'
+import type { Destination, ShareReceipt } from '../../../data/buffer/buffer.ts'
 import type { PostIssue } from '../../../data/posts/post.ts'
 import {
   FULL_WIDTH_IMAGE_SIZES,
@@ -45,9 +48,11 @@ import type { ComposeValues } from './form.ts'
 import css from './page.css' with { type: 'text' }
 
 // The preview shows the post as its page does.
-export const COMPOSE_PAGE_STYLES = POST_STYLES + DIALOG_STYLES + stylesheet(css)
+export const COMPOSE_PAGE_STYLES =
+  POST_STYLES + CHECKBOX_STYLES + BUFFER_STYLES + DIALOG_STYLES + stylesheet(css)
 
 export const COMPOSER_IDS = {
+  channels: 'composer-channels',
   issues: 'composer-issues',
   media: 'composer-media',
   tools: 'composer-tools',
@@ -56,6 +61,7 @@ export const COMPOSER_IDS = {
 
 export interface ComposerProps {
   readonly values: ComposeValues
+  readonly channels?: readonly Destination[] | undefined
   // The post as it'd be posted now, its files served from /admin.
   readonly post: Post
   readonly linkPreview?: LinkPreview | undefined
@@ -123,6 +129,7 @@ export function ComposePage(props: ComposerProps): Html {
             </button>
           </div>
         </div>
+        <ComposerChannels {...props} />
       </form>
       {published ? <DeleteDialog id={values.id} /> : null}
       <DropOverlay />
@@ -473,5 +480,67 @@ function DeleteDialog(props: { id: string }): Html {
         </DialogFooter>
       </form>
     </DialogContent>
+  )
+}
+
+// Only uploads replace this part of the form. Disabled controls aren't submitted, so keep
+// their preference separately until they become eligible again.
+export function ComposerChannels({ channels, values }: ComposerProps): Html {
+  if (!channels?.length) return <div id={COMPOSER_IDS.channels} hidden />
+  return (
+    <div
+      id={COMPOSER_IDS.channels}
+      role="group"
+      aria-label="Cross-post with Buffer"
+      class="buffer-list"
+      data-attr:inert="$_uploading"
+    >
+      <strong>Cross-post with Buffer</strong>
+      {channels.map(({ channel, reason }) => {
+        let { id } = channel
+        let selected =
+          !values.buffer ||
+          values.buffer.selected.includes(id) ||
+          values.buffer.remembered.includes(id)
+        return (
+          <label class="buffer-row">
+            <Checkbox name="buffer" value={id} disabled={!!reason} checked={selected && !reason} />
+            <BufferAccount {...channel} />
+            {reason ? <span class="buffer-note">{reason}</span> : null}
+            {reason && selected ? <input type="hidden" name="buffer_remember" value={id} /> : null}
+          </label>
+        )
+      })}
+    </div>
+  )
+}
+
+export function ShareResults({
+  id,
+  receipts,
+}: {
+  id: string
+  receipts: readonly ShareReceipt[]
+}): Html {
+  if (!receipts.length) return <div id="share-results" hidden />
+  let pending = receipts.some((row) => row.result === null)
+  return (
+    <section
+      id="share-results"
+      role="status"
+      class="buffer-list"
+      data-src={urls.admin.bufferReceipts(id)}
+      {...(pending ? { 'data-init__delay.1500ms': '@get(el.dataset.src)' } : {})}
+    >
+      <strong>Buffer · Only visible to you</strong>
+      {receipts.map((row) => (
+        <div class="buffer-row">
+          <BufferAccount {...row} />
+          <span class="buffer-note" data-ignore>
+            {row.result ?? 'Publishing…'}
+          </span>
+        </div>
+      ))}
+    </section>
   )
 }

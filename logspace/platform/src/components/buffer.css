@@ -1,0 +1,38 @@
+@layer components {
+  .buffer-list {
+    display: grid;
+    gap: 0.25rem;
+    font-size: 0.875rem;
+    overflow-wrap: anywhere;
+  }
+
+  .buffer-row,
+  .buffer-account {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+    min-width: 0;
+  }
+  .buffer-row {
+    flex-wrap: wrap;
+    min-height: 2rem;
+    row-gap: 0.125rem;
+  }
+  .buffer-account svg {
+    width: 1rem;
+    height: 1rem;
+    flex-shrink: 0;
+  }
+  .buffer-note {
+    margin-inline-start: auto;
+    color: var(--muted-foreground);
+    font-size: 0.8125rem;
+  }
+  label.buffer-row {
+    cursor: pointer;
+    &:has(:disabled) {
+      color: var(--muted-foreground);
+      cursor: not-allowed;
+    }
+  }
+}

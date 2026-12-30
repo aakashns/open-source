@@ -13,6 +13,7 @@ import { HttpRouter, HttpServerResponse } from 'effect/http'
 
 import type { Html } from '#jsx/jsx-runtime'
 import { LinkCard } from '../../../components/post.tsx'
+import { BufferIntegration } from '../../../data/buffer/buffer.ts'
 import { LinkPreviews } from '../../../data/link-previews/link-previews.ts'
 import { getFirstLink } from '../../../data/posts/caption.ts'
 import { PostCommands } from '../../../data/posts/commands.ts'
@@ -38,7 +39,9 @@ import {
   COMPOSE_PAGE_STYLES,
   COMPOSER_IDS,
   ComposePage,
+  ComposerChannels,
   ComposerIssues,
+  ShareResults,
   ComposerMedia,
   ComposerPreview,
   ComposerTools,
@@ -92,7 +95,9 @@ const readComposer = Effect.gen(function* () {
       form = readComposeForm(formData, id, stored)
     }
   }
-  return { ...form, published, linkCard }
+  let ids = (field: string) => formData.getAll(field).filter((value) => typeof value === 'string')
+  let buffer = { selected: ids('buffer'), remembered: ids('buffer_remember') }
+  return { ...form, values: { ...form.values, buffer }, published, linkCard }
 })
 
 // Loading link cards' ids, which are put in a CSS selector, so nothing else is taken.
@@ -112,10 +117,12 @@ const composerProps = (
   published: PostRecord | undefined,
   issues?: readonly PostIssue[],
   linkCard?: LinkCardRef,
+  previewOnly = false,
 ) =>
   Effect.gen(function* () {
-    let post = yield* (yield* PostQueries).preview(yield* composed(values, published))
-    let { siteUrl = '' } = yield* (yield* SiteConfigQueries).saved
+    let record = yield* composed(values, published)
+    let post = yield* (yield* PostQueries).preview(record)
+    let { siteUrl = '', buffer } = yield* (yield* SiteConfigQueries).saved
     let linkPreview = yield* (yield* LinkPreviews).forPost(post)
     let linkCardId = !linkPreview?.loading
       ? undefined
@@ -128,6 +135,10 @@ const composerProps = (
       linkPreview,
       linkCardId,
       siteUrl,
+      channels:
+        !previewOnly && !published && buffer
+          ? yield* (yield* BufferIntegration).destinations(buffer, record, siteUrl)
+          : undefined,
       issues,
       published: published !== undefined,
     }
@@ -193,6 +204,7 @@ const updateComposerMedia = adminOnly(() =>
       [COMPOSER_IDS.issues, <ComposerIssues issues={props.issues} />],
       [COMPOSER_IDS.media, <ComposerMedia {...props} />],
       [COMPOSER_IDS.tools, <ComposerTools />],
+      [COMPOSER_IDS.channels, <ComposerChannels {...props} />],
       [COMPOSER_IDS.preview, <ComposerPreview {...props} />, 'inner'],
     )
   }).pipe(
@@ -217,7 +229,7 @@ const previewComposer = adminOnly(() =>
     let { values, published, linkCard } = yield* readComposer
     return patch([
       COMPOSER_IDS.preview,
-      <ComposerPreview {...yield* composerProps(values, published, undefined, linkCard)} />,
+      <ComposerPreview {...yield* composerProps(values, published, undefined, linkCard, true)} />,
       'inner',
     ])
   }),
@@ -253,12 +265,14 @@ const saveComposer = adminOnly(() =>
       let empty = [{ message: 'Write something, or add photos or a video.' }]
       return yield* composePage(values, published, empty)
     }
-    return yield* (yield* PostCommands).save({ post, uploads, issues }, newPostEmail).pipe(
-      Effect.as(redirect(urls.post(values.id), 303)),
-      Effect.catchTag('PostRejected', (rejected) =>
-        composePage(values, published, rejected.issues),
-      ),
-    )
+    return yield* (yield* PostCommands)
+      .save({ post, uploads, issues, bufferChannels: values.buffer.selected }, newPostEmail)
+      .pipe(
+        Effect.as(redirect(urls.post(values.id), 303)),
+        Effect.catchTag('PostRejected', (rejected) =>
+          composePage(values, published, rejected.issues),
+        ),
+      )
   }),
 )
 
@@ -298,7 +312,17 @@ const postFile = adminOnly(() =>
   }),
 )
 
+// Only the /admin path receives the session cookie. The public post never includes receipts.
+const shareResults = adminOnly(() =>
+  Effect.gen(function* () {
+    let id = yield* param('id')
+    let receipts = yield* (yield* BufferIntegration).receipts(id)
+    return patch(['share-results', <ShareResults id={id} receipts={receipts} />])
+  }),
+)
+
 export const ComposeRoutes = HttpRouter.addAll([
+  HttpRouter.route('GET', '/admin/posts/:id/buffer', shareResults),
   HttpRouter.route('GET', '/admin/posts/new', compose),
   HttpRouter.route('GET', '/admin/posts/:id/edit', editPost),
   HttpRouter.route('POST', '/admin/posts', saveComposer),

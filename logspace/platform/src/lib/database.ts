@@ -23,6 +23,7 @@ import createUsers from '../../db/migrations/0011_create_users.sql' with { type:
 import dropPushSubscriptions from '../../db/migrations/0013_drop_push_subscriptions.sql' with { type: 'text' }
 import indexPostsByDate from '../../db/migrations/0014_index_posts_by_date.sql' with { type: 'text' }
 import normalizePostDates from '../../db/migrations/0015_normalize_post_dates.sql' with { type: 'text' }
+import bufferShares from '../../db/migrations/0016_buffer_shares.sql' with { type: 'text' }
 import { AppConfig } from './config.ts'
 
 const MIGRATIONS = [
@@ -40,6 +41,7 @@ const MIGRATIONS = [
   { id: '0013', name: 'drop_push_subscriptions', sql: dropPushSubscriptions },
   { id: '0014', name: 'index_posts_by_date', sql: indexPostsByDate },
   { id: '0015', name: 'normalize_post_dates', sql: normalizePostDates },
+  { id: '0016', name: 'buffer_shares', sql: bufferShares },
 ]
 
 const JOURNAL = 'data_table_migrations'

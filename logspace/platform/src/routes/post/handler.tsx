@@ -2,6 +2,7 @@
 import { Effect } from 'effect'
 import { HttpRouter } from 'effect/http'
 
+import { BUFFER_STYLES } from '../../components/buffer.tsx'
 import { Document } from '../../components/document.tsx'
 import { LinkPreviews } from '../../data/link-previews/link-previews.ts'
 import { PostMedia } from '../../data/posts/media.ts'
@@ -30,6 +31,7 @@ const showPost = Effect.gen(function* () {
     )
   }
   let site = yield* configuredSite
+  let showResults = page.showCompose && !!site.buffer
   let preview = yield* (yield* LinkPreviews).forPost(post)
   return pageResponse(
     page,
@@ -37,9 +39,9 @@ const showPost = Effect.gen(function* () {
       page={page}
       meta={getPostMeta(post)}
       preloadImage={getPriorityImage(post)}
-      styles={POST_PAGE_STYLES}
+      styles={POST_PAGE_STYLES + (showResults ? BUFFER_STYLES : '')}
     >
-      <PostPage post={post} siteUrl={site.siteUrl} preview={preview} />
+      <PostPage showResults={showResults} post={post} siteUrl={site.siteUrl} preview={preview} />
     </Document>,
   )
 })

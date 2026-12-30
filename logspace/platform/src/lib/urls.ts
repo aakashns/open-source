@@ -72,6 +72,10 @@ export const urls = {
     saveEmail: () => '/admin/integrations/email',
     removeEmail: () => '/admin/integrations/email/remove',
     testEmail: () => '/admin/integrations/email/test',
+    saveBuffer: () => '/admin/integrations/buffer',
+    refreshBuffer: () => '/admin/integrations/buffer/refresh',
+    removeBuffer: () => '/admin/integrations/buffer/remove',
+    bufferReceipts: (id: string) => `/admin/posts/${encodeURIComponent(id)}/buffer`,
     // The composer, for a new post or an edit, and what it posts to: to save the post, and as
     // you write, to add or remove media, and for the preview.
     newPost: () => '/admin/posts/new',
