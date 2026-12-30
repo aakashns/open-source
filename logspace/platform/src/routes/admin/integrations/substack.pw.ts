@@ -55,7 +55,7 @@ test('Markdown switches Notes to an article and checks both connections before p
   app.release('/revoked')
   await openComposer(page)
   await expect(page.getByText(/Substack session invalid/)).toBeVisible()
-  await expect(page.getByText(/Check your Buffer API key/)).toBeVisible()
+  await expect(page.getByText(/Check Buffer API key & permissions/)).toBeVisible()
   await toggle.click()
   await expect(article).toBeDisabled()
   await expect(page.getByRole('checkbox', { name: /Twitter/ })).toBeDisabled()

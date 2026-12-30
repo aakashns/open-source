@@ -403,7 +403,7 @@ it('checks Buffer on New Post and flags revoked credentials and disconnected acc
   answer = () => new Response(key, { status: 401 })
   let html = await (await app.adminFetch('/admin/posts/new')).text()
   expect(requests).toHaveLength(1)
-  expect(html).toContain('Check your Buffer API key')
+  expect(html).toContain('Check Buffer API key &amp; permissions')
   expect(html).toContain('manage=buffer')
   expect(html).not.toContain(key)
   expect(html).toMatch(/value="twitter-id" disabled/)

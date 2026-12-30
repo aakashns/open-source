@@ -11,7 +11,7 @@ export class BufferFailure extends Schema.TaggedError<BufferFailure>()('BufferFa
   uncertain: Schema.optionalKey(Schema.Boolean),
 }) {}
 
-const denied = 'Check your Buffer API key and permissions.'
+const denied = 'Check Buffer API key & permissions'
 const limited = 'Buffer’s rate limit was reached. Try again later.'
 const failure = (message: string) => new BufferFailure({ message })
 const uncertain = (message: string) =>
