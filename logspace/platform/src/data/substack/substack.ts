@@ -17,7 +17,7 @@ export class SubstackFailure extends Schema.TaggedError<SubstackFailure>()('Subs
   message: Schema.String,
 }) {}
 const fail = (message: string) => new SubstackFailure({ message })
-const expired = 'Substack session invalid or expired.'
+const expired = 'Substack session invalid or expired'
 const purpose = 'substack.session'
 const profile = Schema.Struct({
   id: Schema.Int,
