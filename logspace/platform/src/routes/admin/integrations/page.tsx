@@ -744,19 +744,12 @@ function SubstackSection({ subdomain, manage, notice, error }: SubstackSectionPr
       title="Substack"
       open={!!manage || !!notice || !!error}
       badge={
-        <Badge variant={subdomain ? 'default' : 'secondary'}>
-          {subdomain ? subdomain + '.substack.com' : 'Not connected'}
-        </Badge>
+        <Badge variant={subdomain ? 'default' : 'secondary'}>{subdomain ?? 'Not connected'}</Badge>
       }
     >
       <p class="muted">
-        Cross-post full Markdown articles to your primary publication. Each article goes to all
-        subscribers by email and Substack app inbox.
-      </p>
-      <p class="muted">
-        This unofficial integration uses your signed-in session. In your browser’s developer tools,
-        open Cookies for substack.com and copy only the value of <code>substack.sid</code> or{' '}
-        <code>connect.sid</code>. Treat it like a password.
+        Publish Markdown articles to all subscribers. Paste the <code>substack.sid</code> or{' '}
+        <code>connect.sid</code> value from your browser’s cookies. Keep it private.
       </p>
       {notice ? (
         <Alert role="status">

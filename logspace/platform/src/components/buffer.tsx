@@ -42,16 +42,10 @@ export function BufferAccount({ service, name }: { service: string; name: string
     <span class="buffer-account">
       <PlatformIcon service={service} />
       <span>
-        {service === 'substack-article' ? (
-          <>
-            Substack <span class="muted">{name}.substack.com</span>
-          </>
-        ) : (
-          <>
-            {platformLabel(service)}{' '}
-            <span class="muted">{name.startsWith('@') ? name : '@' + name}</span>
-          </>
-        )}
+        {platformLabel(service)}{' '}
+        <span class="muted">
+          {service === 'substack-article' || name.startsWith('@') ? name : '@' + name}
+        </span>
       </span>
     </span>
   )

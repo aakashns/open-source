@@ -78,7 +78,7 @@ const integrationsPage = (
 const FLASHES = {
   substackSaved: {
     substack: {
-      notice: 'Connected. Markdown articles can now be sent to all Substack subscribers.',
+      notice: 'Substack connected.',
     },
   },
   substackRemoved: { substack: { notice: 'Disconnected and the session cookie removed.' } },

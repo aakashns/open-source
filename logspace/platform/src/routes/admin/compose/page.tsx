@@ -505,8 +505,6 @@ function Destinations(props: ComposerProps) {
     ) : null
   return (
     <div class="buffer-list">
-      {warning('buffer', bufferStatus?.error)}
-      {warning('substack', article?.error)}
       <ComposerChannels {...props} />
       {article ? (
         <div hidden={values.markdown === undefined} data-attr:hidden="!$_markdown">
@@ -521,9 +519,10 @@ function Destinations(props: ComposerProps) {
             />
             <BufferAccount service="substack-article" name={article.name} />
           </label>
-          <p class="muted article-delivery">All subscribers · Email and app inbox</p>
         </div>
       ) : null}
+      {warning('buffer', bufferStatus?.error)}
+      {warning('substack', article?.error)}
     </div>
   )
 }

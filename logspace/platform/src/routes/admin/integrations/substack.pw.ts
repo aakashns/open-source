@@ -20,7 +20,7 @@ test('Markdown switches Notes to an article and checks both connections before p
     .getByRole('button', { name: 'Connect' })
     .click()
   await expect(page.getByLabel('Substack session cookie')).toHaveValue('')
-  await expect(page.getByText('fieldletters.substack.com', { exact: true })).toBeVisible()
+  await expect(page.getByText('fieldletters', { exact: true })).toBeVisible()
   await openComposer(page)
   let notes = page.getByRole('checkbox', { name: /Substack Notes/ })
   let article = page.getByRole('checkbox', { name: /Substack fieldletters/ })
@@ -31,6 +31,8 @@ test('Markdown switches Notes to an article and checks both connections before p
   await expect(article).toBeChecked()
   await expect(notes).toHaveCount(0)
   await expect(page.getByRole('checkbox')).toHaveCount(3)
+  await expect(page.locator('#composer')).not.toContainText('.substack.com')
+  await expect(page.locator('#composer')).not.toContainText('All subscribers')
   await article.uncheck()
   await toggle.click()
   await expect(notes).toBeChecked()
@@ -58,6 +60,11 @@ test('Markdown switches Notes to an article and checks both connections before p
   await expect(article).toBeDisabled()
   await expect(page.getByRole('checkbox', { name: /Twitter/ })).toBeDisabled()
   await expect(page.getByRole('button', { name: 'Post', exact: true })).toBeEnabled()
+  const lastRow = page.locator('label.buffer-row').last()
+  const warning = page.getByRole('alert').first()
+  expect(await lastRow.evaluate((el) => el.getBoundingClientRect().bottom)).toBeLessThanOrEqual(
+    await warning.evaluate((el) => el.getBoundingClientRect().top),
+  )
   let popup = page.waitForEvent('popup')
   await page.locator('a[href*="manage=substack"]').click()
   let manage = await popup
