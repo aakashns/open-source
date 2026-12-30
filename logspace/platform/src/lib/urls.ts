@@ -78,6 +78,9 @@ export const urls = {
     saveBuffer: () => '/admin/integrations/buffer',
     refreshBuffer: () => '/admin/integrations/buffer/refresh',
     removeBuffer: () => '/admin/integrations/buffer/remove',
+    repostMenu: (id: string) => `/admin/posts/${encodeURIComponent(id)}/repost`,
+    repost: (id: string, service: string) =>
+      `/admin/posts/${encodeURIComponent(id)}/repost/${encodeURIComponent(service)}`,
     bufferReceipts: (id: string) => `/admin/posts/${encodeURIComponent(id)}/buffer`,
     // The composer, for a new post or an edit, and what it posts to: to save the post, and as
     // you write, to add or remove media, and for the preview.

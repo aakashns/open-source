@@ -71,8 +71,9 @@ describe('migrations', () => {
       '0014_index_posts_by_date',
       '0015_normalize_post_dates',
       '0016_buffer_shares',
+      '0017_previous_share_link',
     ])
-    expect(await migrate(file)).toHaveLength(15)
+    expect(await migrate(file)).toHaveLength(16)
     expect(await migrate(file)).toEqual([])
 
     let db = new Database(file, { readonly: true })
@@ -167,6 +168,12 @@ describe('migrations', () => {
         id: '0016',
         name: 'buffer_shares',
         checksum: '7af0daefae731ddd188b21c0dbef44b6672e2f40067be2193a9f2201f05dbf71',
+        batch: 1,
+      },
+      {
+        id: '0017',
+        name: 'previous_share_link',
+        checksum: 'ea534de452cc65b22951802c032d95f9cac91b1dab3a34e9aaab08c55b6f594c',
         batch: 1,
       },
     ])

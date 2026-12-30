@@ -1,6 +1,6 @@
 // Unofficial web editor API. Keep the session on Substack hosts, never on image requests.
 // Reference: https://github.com/marcomoauro/substack-mcp/tree/main/src/api/substack
-import { Clock, Context, Effect, Layer, Schema, Stream } from 'effect'
+import { Context, Effect, Layer, Schema, Stream } from 'effect'
 import { FetchHttpClient, HttpClient, HttpClientRequest } from 'effect/http'
 import { SqlClient } from 'effect/sql'
 
@@ -8,6 +8,7 @@ import { mediaKeys, MediaStorage } from '../../lib/media-storage.ts'
 import { PublicHttpLive } from '../../lib/public-http.ts'
 import { Secrets } from '../../lib/secrets.ts'
 import { urls } from '../../lib/urls.ts'
+import { reserveShares, type RepostConfirmation } from '../buffer/shares.ts'
 import type { PostRecord } from '../posts/post.ts'
 import { SiteConfigQueries } from '../site/queries.ts'
 import { SubstackPublication, type SubstackSettings } from '../site/site.ts'
@@ -55,7 +56,11 @@ export class Substack extends Context.Service<
       publicationId?: string,
     ) => Effect.Effect<SubstackSettings, SubstackFailure>
     readonly check: (saved: SubstackSettings) => Effect.Effect<void, SubstackFailure>
-    readonly share: (record: Article, publication: string) => Effect.Effect<void>
+    readonly share: (
+      record: Article,
+      publication: string,
+      confirmation?: RepostConfirmation,
+    ) => Effect.Effect<number | undefined>
   }
 >()('logspace/Substack') {
   static readonly layer = Layer.effect(
@@ -243,8 +248,12 @@ export class Substack extends Context.Service<
         return origin + '/p/' + encodeURIComponent(result.slug)
       })
 
-      const share = Effect.fn('Substack.share')(function* (record: Article, publication: string) {
-        let { substack, siteUrl } = yield* site.saved
+      const share = Effect.fn('Substack.share')(function* (
+        record: Article,
+        publication: string,
+        confirmation?: RepostConfirmation,
+      ) {
+        let { substack, siteUrl } = confirmation?.config ?? (yield* site.saved)
         let target =
           substack?.subdomain &&
           substack.publicationId !== null &&
@@ -252,14 +261,22 @@ export class Substack extends Context.Service<
           siteUrl
             ? substack
             : undefined
-        let started = yield* Clock.currentTimeMillis
-        // Never label a stale selection with the replacement publication's name.
-        let result = target ? null : 'Skipped. The Substack connection or publication changed.'
-        yield* sql`insert into buffer_shares (post_id, channel_id, service, name, started_at, result)
-        values (${record.id}, 'substack:article', 'substack-article', ${target?.subdomain ?? ''}, ${started}, ${result})`.pipe(
-          Effect.orDie,
+        let reservation = yield* reserveShares(
+          sql,
+          record.id,
+          [
+            {
+              id: 'substack:article',
+              service: 'substack-article',
+              name: target?.subdomain ?? '',
+              skipped: target
+                ? undefined
+                : 'Skipped. The Substack connection or publication changed.',
+            },
+          ],
+          confirmation?.previous,
         )
-        if (!target || !siteUrl) return
+        if (!reservation || !target || !siteUrl) return
         yield* Effect.forkIn(
           publish(record, target, siteUrl).pipe(
             Effect.match({
@@ -271,13 +288,14 @@ export class Substack extends Context.Service<
             ),
             Effect.flatMap(({ result, link }) =>
               sql`update buffer_shares set result=${result}, external_link=${link}
-          where post_id=${record.id} and channel_id='substack:article' and started_at=${started}`.pipe(
+          where post_id=${record.id} and channel_id='substack:article' and started_at=${reservation.started}`.pipe(
                 Effect.orDie,
               ),
             ),
           ),
           scope,
         )
+        return reservation.started
       })
       return Substack.of({ publications, configure, check, share })
     }),

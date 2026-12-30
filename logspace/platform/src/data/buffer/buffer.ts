@@ -17,6 +17,7 @@ import {
 } from '../site/site.ts'
 import { bufferApi, BufferFailure, completed, type Delivery } from './api.ts'
 import { shareFiles, shareInput, socialLink, unavailable } from './post.ts'
+import { reserveShares, type RepostConfirmation } from './shares.ts'
 
 export interface Destination {
   channel: BufferChannel
@@ -29,11 +30,13 @@ export interface ShareReceipt {
   result: string | null
   external_link: string | null
   pending: boolean
+  previous_link: string | null
+  previously_published: number
+  started_at: number
 }
 
 interface ReceiptRow extends Omit<ShareReceipt, 'pending'> {
   channel_id: string
-  started_at: number
   pending_id: string | null
   checked_at: number | null
 }
@@ -58,7 +61,11 @@ export class BufferIntegration extends Context.Service<
       siteUrl: string,
     ) => Effect.Effect<Destination[]>
     readonly configure: (key?: string) => Effect.Effect<BufferSettings, BufferFailure>
-    readonly share: (record: PostRecord, selected: readonly string[]) => Effect.Effect<void>
+    readonly share: (
+      record: PostRecord,
+      selected: readonly string[],
+      confirmation?: RepostConfirmation,
+    ) => Effect.Effect<number | undefined>
     readonly receipts: (postId: string) => Effect.Effect<readonly ShareReceipt[]>
   }
 >()('logspace/BufferIntegration') {
@@ -97,6 +104,8 @@ export class BufferIntegration extends Context.Service<
             let current = live.find((item) => item.id === channel.id)
             return (
               !current ||
+              current.service !== channel.service ||
+              current.name !== channel.name ||
               current.isLocked ||
               current.isDisconnected ||
               channel.isLocked ||
@@ -181,8 +190,9 @@ export class BufferIntegration extends Context.Service<
       let share = Effect.fn('Buffer.share')(function* (
         record: PostRecord,
         selected: readonly string[],
+        confirmation?: RepostConfirmation,
       ) {
-        let { buffer, siteUrl } = yield* site.saved
+        let { buffer, siteUrl } = confirmation?.config ?? (yield* site.saved)
         if (!buffer || !siteUrl) return
         let channels = buffer.channels.filter(
           (channel) =>
@@ -190,15 +200,10 @@ export class BufferIntegration extends Context.Service<
             !(record.type === 'markdown' && channel.service === 'substack'),
         )
         if (!channels.length) return
-        let started_at = yield* Clock.currentTimeMillis
-        let rows = channels.map(({ id, name, service }) => ({
-          post_id: record.id,
-          channel_id: id,
-          service,
-          name,
-          started_at,
-        }))
-        yield* sql`insert into buffer_shares ${sql.insert(rows)}`.pipe(Effect.orDie)
+        let reservation = yield* reserveShares(sql, record.id, channels, confirmation?.previous)
+        if (!reservation) return
+        let { started: started_at, ids } = reservation
+        channels = channels.filter((channel) => ids.has(channel.id))
 
         let send = Effect.gen(function* () {
           let targets = yield* destinations({ ...buffer, channels }, record, siteUrl)
@@ -243,6 +248,7 @@ export class BufferIntegration extends Context.Service<
           send.pipe(Effect.catchCause(() => Effect.logWarning('Buffer delivery interrupted'))),
           scope,
         )
+        return reservation.started
       })
 
       // Only poll while someone is looking. Concurrent visitors share one read and the
@@ -267,7 +273,7 @@ export class BufferIntegration extends Context.Service<
 
       let receipts = Effect.fn('Buffer.receipts')(function* (postId: string) {
         let rows =
-          yield* sql<ReceiptRow>`select service, name, result, started_at, external_link, channel_id, pending_id, checked_at
+          yield* sql<ReceiptRow>`select service, name, result, previous_link, previously_published, started_at, external_link, channel_id, pending_id, checked_at
           from buffer_shares where post_id = ${postId} order by rowid`.pipe(Effect.orDie)
         let now = yield* Clock.currentTimeMillis
         let results: ShareReceipt[] = []
@@ -293,6 +299,9 @@ export class BufferIntegration extends Context.Service<
             name: row.name,
             external_link: row.external_link,
             pending,
+            previous_link: row.previous_link,
+            previously_published: row.previously_published,
+            started_at: row.started_at,
             result:
               row.result ??
               (pending
