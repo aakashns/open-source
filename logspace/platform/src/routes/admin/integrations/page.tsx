@@ -22,6 +22,7 @@ import { unavailable } from '../../../data/buffer/post.ts'
 import type { EmailFailure, EmailStatus } from '../../../data/site/email.ts'
 import {
   type BufferChannel,
+  type SubstackPublication,
   EMAILS_PER_HOUR,
   type EmailForm,
   type EmailIssue,
@@ -78,6 +79,7 @@ export function IntegrationsPage(props: {
   turnstile: TurnstileSectionProps
   email: EmailSectionProps
   buffer: BufferSectionProps
+  substack: SubstackSectionProps
 }): Html {
   return (
     <section class="admin-page">
@@ -90,6 +92,7 @@ export function IntegrationsPage(props: {
         <TurnstileSection {...props.turnstile} />
         <EmailSection {...props.email} />
         <BufferSection {...props.buffer} />
+        <SubstackSection {...props.substack} />
         <Separator />
       </div>
     </section>
@@ -652,19 +655,20 @@ function failureMessage(failure: TurnstileFailure): Child {
 }
 
 export interface BufferSectionProps {
+  manage?: boolean
   unreadable: boolean
   channels?: readonly BufferChannel[] | undefined
   notice?: string
   error?: string
 }
 
-function BufferSection({ channels, notice, error, unreadable }: BufferSectionProps): Html {
+function BufferSection({ manage, channels, notice, error, unreadable }: BufferSectionProps): Html {
   let badge = unreadable ? STATUSES.SecretUnreadable : channels ? STATUSES.SetUp : STATUSES.NotSetUp
   return (
     <Integration
       id="buffer"
       title="Buffer"
-      open={!!notice || !!error}
+      open={!!manage || !!notice || !!error}
       badge={<Badge variant={badge.variant}>{badge.label}</Badge>}
     >
       <p class="muted">
@@ -719,6 +723,97 @@ function BufferSection({ channels, notice, error, unreadable }: BufferSectionPro
                   Disconnect
                 </Button>
               </>
+            ) : null}
+          </div>
+        </FieldGroup>
+      </form>
+    </Integration>
+  )
+}
+
+export interface SubstackSectionProps {
+  subdomain?: string | null | undefined
+  publicationId?: number | null | undefined
+  publications?: readonly SubstackPublication[]
+  manage?: boolean
+  notice?: string
+  error?: string
+}
+
+function SubstackSection({
+  subdomain,
+  publicationId,
+  publications,
+  manage,
+  notice,
+  error,
+}: SubstackSectionProps): Html {
+  let connected = publicationId !== undefined
+  let selected = publications?.some((p) => p.id === publicationId && p.subdomain === subdomain)
+  let choose = publications && (publications.length > 1 || !selected)
+  return (
+    <Integration
+      id="substack"
+      title="Substack"
+      open={!!manage || !!notice || !!error}
+      badge={
+        <Badge variant={connected ? 'default' : 'secondary'}>
+          {connected ? (subdomain ?? 'Choose publication') : 'Not connected'}
+        </Badge>
+      }
+    >
+      <p class="muted">
+        Publish Markdown articles to all subscribers. Paste the <code>substack.sid</code> or{' '}
+        <code>connect.sid</code> value from your browser’s cookies. Keep it private.
+      </p>
+      {notice ? (
+        <Alert role="status">
+          <AlertTitle>{notice}</AlertTitle>
+        </Alert>
+      ) : null}
+      {error ? (
+        <Alert variant="destructive">
+          <AlertTitle>{error}</AlertTitle>
+        </Alert>
+      ) : null}
+      {choose && publications ? (
+        <form method="post" action={urls.admin.saveSubstack()}>
+          <LabelledField label="Publication" for="substack-publication">
+            <div class="actions publication-choice">
+              <NativeSelect id="substack-publication" name="publicationId" required>
+                {!selected ? (
+                  <option value="" selected disabled>
+                    Choose a publication
+                  </option>
+                ) : null}
+                {publications.map((p) => (
+                  <option value={String(p.id)} selected={selected && p.id === publicationId}>
+                    {p.subdomain}
+                  </option>
+                ))}
+              </NativeSelect>
+              <Button type="submit">Save</Button>
+            </div>
+          </LabelledField>
+        </form>
+      ) : null}
+      <form method="post" action={urls.admin.saveSubstack()}>
+        <FieldGroup>
+          <LabelledField label="Substack session cookie" for="substack-cookie">
+            <Input
+              id="substack-cookie"
+              type="password"
+              name="cookie"
+              autocomplete="off"
+              placeholder={connected ? 'Enter a new session cookie' : undefined}
+            />
+          </LabelledField>
+          <div class="actions buffer-actions">
+            <Button type="submit">{connected ? 'Replace cookie' : 'Connect'}</Button>
+            {connected ? (
+              <Button type="submit" formaction={urls.admin.removeSubstack()} variant="destructive">
+                Disconnect
+              </Button>
             ) : null}
           </div>
         </FieldGroup>

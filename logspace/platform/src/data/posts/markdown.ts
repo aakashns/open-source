@@ -1,7 +1,7 @@
 // Only emit markup we make. Raw HTML is text. Unsupported links and images keep their labels.
 import { escapeAttribute, escapeHtml } from '#jsx/jsx-runtime'
 
-const options = {
+export const markdownOptions = {
   noHtmlBlocks: true,
   noHtmlSpans: true,
   autolinks: { url: true },
@@ -14,7 +14,7 @@ const IMAGE_STYLE =
 
 // A sibling of the Markdown file. Decode once, so ./My%20Photo.jpg and <My Photo.jpg>
 // both match an upload named "My Photo.jpg". Never resolve paths outside the post.
-function imageName(src: string): string | undefined {
+export function imageName(src: string): string | undefined {
   if (/[:?#]/.test(src)) return undefined
   try {
     // Only a lookup key in the post's list of validated image names.
@@ -37,7 +37,7 @@ export function markdownImageNames(source: string): Set<string> {
         return ''
       },
     },
-    options,
+    markdownOptions,
   )
   return names
 }
@@ -94,7 +94,7 @@ export function renderMarkdown(
         th: (s) => `<th>${s}</th>`,
         td: (s) => `<td>${s}</td>`,
       },
-      options,
+      markdownOptions,
     )
     .replaceAll('\n', '<br>')
 }
@@ -106,7 +106,7 @@ const cell = (s: string) => s + ' '
 const plainText = { heading: line, paragraph: line, listItem: line, tr: line, th: cell, td: cell }
 
 export function markdownText(source: string): string {
-  return Bun.markdown.render(source, plainText, options).trimEnd()
+  return Bun.markdown.render(source, plainText, markdownOptions).trimEnd()
 }
 
 export function hasMarkdownTitle(source: string): boolean {

@@ -113,6 +113,21 @@ export const BufferSettings = Schema.Struct({
 export type BufferSettings = typeof BufferSettings.Type
 export const BUFFER_SECRET_PURPOSE = 'buffer.apiKey'
 
+export const SubstackPublication = Schema.Struct({
+  id: Schema.Int,
+  subdomain: Schema.String.check(Schema.isPattern(/^[a-z0-9][a-z0-9-]{0,62}$/)),
+})
+export type SubstackPublication = typeof SubstackPublication.Type
+
+export const SubstackSettings = Schema.Struct({
+  session: SealedSecret,
+  authorId: Schema.Int,
+  // When several publications have no primary, wait for an explicit selection.
+  publicationId: Schema.NullOr(Schema.Int),
+  subdomain: Schema.NullOr(SubstackPublication.fields.subdomain),
+})
+export type SubstackSettings = typeof SubstackSettings.Type
+
 // Whether people can subscribe, the switch at /admin/subscribers. It can be turned on only while
 // email is set up and Turnstile enabled, and subscribing is paused while either isn't (see
 // subscriptions.ts).
@@ -121,12 +136,13 @@ export type SubscriptionSettings = typeof SubscriptionSettings.Type
 
 // The services the site connects to, set at /admin/integrations, each saved as one setting. One
 // that's never been saved isn't set up.
-export const INTEGRATIONS = ['turnstile', 'email', 'buffer'] as const
+export const INTEGRATIONS = ['turnstile', 'email', 'buffer', 'substack'] as const
 export type Integration = (typeof INTEGRATIONS)[number]
 export interface SiteIntegrations {
   readonly turnstile?: TurnstileSettings
   readonly email?: EmailSettings
   readonly buffer?: BufferSettings
+  readonly substack?: SubstackSettings
 }
 
 export type SiteConfig = SiteText &
@@ -425,6 +441,8 @@ export function fromConfigRows(rows: ReadonlyMap<string, string>): SavedSiteConf
   if (email) config.email = email
   let buffer = Option.getOrUndefined(decodeBuffer(rows.get('buffer') ?? ''))
   if (buffer) config.buffer = buffer
+  let substack = Option.getOrUndefined(decodeSubstack(rows.get('substack') ?? ''))
+  if (substack) config.substack = substack
   let subscriptions = Option.getOrUndefined(decodeSubscriptions(rows.get('subscriptions') ?? ''))
   if (subscriptions) config.subscriptions = subscriptions
   return config
@@ -434,5 +452,6 @@ export function fromConfigRows(rows: ReadonlyMap<string, string>): SavedSiteConf
 const decodeSiteImage = Schema.decodeUnknownOption(Schema.fromJsonString(SiteImage))
 const decodeTurnstile = Schema.decodeUnknownOption(Schema.fromJsonString(TurnstileSettings))
 const decodeEmail = Schema.decodeUnknownOption(Schema.fromJsonString(EmailSettings))
+const decodeSubstack = Schema.decodeUnknownOption(Schema.fromJsonString(SubstackSettings))
 const decodeBuffer = Schema.decodeUnknownOption(Schema.fromJsonString(BufferSettings))
 const decodeSubscriptions = Schema.decodeUnknownOption(Schema.fromJsonString(SubscriptionSettings))

@@ -15,6 +15,7 @@ import { SiteConfigCommands } from './data/site/commands.ts'
 import { Email } from './data/site/email.ts'
 import { SiteConfigQueries } from './data/site/queries.ts'
 import { Turnstile } from './data/site/turnstile.ts'
+import { Substack } from './data/substack/substack.ts'
 import { UserCommands } from './data/users/commands.ts'
 import { AppConfig } from './lib/config.ts'
 import { DatabaseLive, runMigrations } from './lib/database.ts'
@@ -80,6 +81,15 @@ const IntegrationHttp = FetchHttpClient.layer.pipe(
 const TurnstileLive = Turnstile.layer.pipe(
   Layer.provide([SiteConfigQueriesLive, Secrets.layer, IntegrationHttp]),
 )
+const SubstackLive = Substack.layer.pipe(
+  Layer.provide([
+    MigratedDatabase,
+    MediaStorage.layer,
+    SiteConfigQueriesLive,
+    Secrets.layer,
+    IntegrationHttp,
+  ]),
+)
 const BufferLive = BufferIntegration.layer.pipe(
   Layer.provide([
     MigratedDatabase,
@@ -106,6 +116,7 @@ export const AppServices = Layer.mergeAll(
   Secrets.layer,
   AdminAuth.layer.pipe(Layer.provide(MigratedDatabase)),
   BufferLive,
+  SubstackLive,
   PostCommands.layer.pipe(
     Layer.provide([
       MigratedDatabase,
@@ -116,6 +127,7 @@ export const AppServices = Layer.mergeAll(
       Secrets.layer,
       EmailLive,
       BufferLive,
+      SubstackLive,
     ]),
   ),
   SiteConfigCommands.layer.pipe(
@@ -127,6 +139,7 @@ export const AppServices = Layer.mergeAll(
       Secrets.layer,
       EmailLive,
       BufferLive,
+      SubstackLive,
       TurnstileLive,
     ]),
   ),

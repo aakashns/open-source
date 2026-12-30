@@ -6,6 +6,7 @@ import { SqlClient } from 'effect/sql'
 import { ICON_FILES, Images, type ProcessedSiteImage } from '../../lib/images.ts'
 import { MediaStorage, mediaKeys } from '../../lib/media-storage.ts'
 import { Secrets } from '../../lib/secrets.ts'
+import { Substack, type SubstackFailure } from '../substack/substack.ts'
 import type { BufferFailure } from '../buffer/api.ts'
 import { BufferIntegration } from '../buffer/buffer.ts'
 import { Email } from './email.ts'
@@ -115,6 +116,10 @@ export class SiteConfigCommands extends Context.Service<
       enabled: boolean,
     ) => Effect.Effect<void, TurnstileKeysRejected>
     // Validate a new key or refresh the channels for the saved one.
+    readonly saveSubstack: (
+      cookie: string,
+      publicationId?: string,
+    ) => Effect.Effect<void, SubstackFailure>
     readonly saveBuffer: (key?: string) => Effect.Effect<void, BufferFailure>
     // Saves how the site sends email, sealing its secret access key or API key. One left empty
     // keeps the saved one.
@@ -137,6 +142,7 @@ export class SiteConfigCommands extends Context.Service<
       let images = yield* Images
       let queries = yield* SiteConfigQueries
       let secrets = yield* Secrets
+      let substack = yield* Substack
       let buffer = yield* BufferIntegration
       let services = Context.make(SiteConfigQueries, queries).pipe(
         Context.add(Email, yield* Email),
@@ -339,6 +345,12 @@ export class SiteConfigCommands extends Context.Service<
         update: (...args) => mutations.withPermit(Effect.uninterruptible(update(...args))),
         saveTurnstile: (keys, enabled) =>
           mutations.withPermit(Effect.uninterruptible(saveTurnstile(keys, enabled))),
+        saveSubstack: (cookie, publicationId) =>
+          mutations.withPermit(
+            substack
+              .configure(cookie, publicationId)
+              .pipe(Effect.flatMap((settings) => write(['substack'], { substack: settings }))),
+          ),
         saveBuffer: (key) =>
           mutations.withPermit(
             buffer

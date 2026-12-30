@@ -321,7 +321,7 @@ it('sends public image URLs in order and never publishes to locked, personal or 
   expect((await app.fetch('/posts/testpost01/a%231.jpg')).status).toBe(200)
 })
 
-it('reports uncertain network outcomes and rate limits without retrying the mutation', async () => {
+it('does not send Markdown as a Note or retry an uncertain X delivery', async () => {
   await connect()
   requests = []
   answer = ({ variables }) =>
@@ -339,7 +339,7 @@ it('reports uncertain network outcomes and rate limits without retrying the muta
   let results = await finalReceipts()
   expect(results[0]?.result).toContain('reach Buffer')
   expect(results[1]?.result).toContain('Add a photo')
-  expect(results[2]?.result).toContain('rate limit')
+  expect(results).toHaveLength(2)
   for (let path of ['/posts/' + id, '/posts/' + id + '/social/links']) {
     let html = await (await app.fetch(path)).text()
     expect(html).not.toContain('View on X')
@@ -348,8 +348,7 @@ it('reports uncertain network outcomes and rate limits without retrying the muta
     expect(html).not.toContain('View on Substack')
     expect(html).not.toContain(key)
   }
-  expect(requests).toHaveLength(2)
-  expect(requests.every(({ query }) => query.includes('externalLink'))).toBe(true)
+  expect(requests).toHaveLength(1)
   expect(requests[0]?.variables.input).toMatchObject({
     text: 'My article\n\nhttps://example.com/posts/testpost01',
   })
@@ -396,4 +395,22 @@ it('never posts a caption alone when Buffer cannot fetch the attachment', async 
   expect(rows.every((row) => row.result?.includes('HTTP 422'))).toBe(true)
   expect(uploads).toHaveLength(1)
   expect(requests).toHaveLength(0)
+})
+
+it('checks Buffer on New Post and flags revoked credentials and disconnected accounts', async () => {
+  await connect()
+  requests = []
+  answer = () => new Response(key, { status: 401 })
+  let html = await (await app.adminFetch('/admin/posts/new')).text()
+  expect(requests).toHaveLength(1)
+  expect(html).toContain('Check Buffer API key &amp; permissions')
+  expect(html).toContain('manage=buffer')
+  expect(html).not.toContain(key)
+  expect(html).toMatch(/value="twitter-id" disabled/)
+  answer = () =>
+    data({ channels: [channel('twitter'), { ...channel('instagram'), isDisconnected: true }] })
+  html = await (await app.adminFetch('/admin/posts/new')).text()
+  expect(html).toContain('Some Buffer channels need attention')
+  expect(html).toMatch(/value="twitter-id" checked/)
+  expect(html).toMatch(/value="substack-id" disabled/)
 })

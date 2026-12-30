@@ -50,6 +50,7 @@ function checkInterval(age: number) {
 export class BufferIntegration extends Context.Service<
   BufferIntegration,
   {
+    readonly check: (settings: BufferSettings) => Effect.Effect<string[], BufferFailure>
     readonly readable: (settings: BufferSettings) => Effect.Effect<boolean>
     readonly destinations: (
       settings: BufferSettings,
@@ -82,6 +83,28 @@ export class BufferIntegration extends Context.Service<
           )
 
       let readable = (settings: BufferSettings) => Effect.isSuccess(open(settings))
+
+      // Check only organizations already selected at setup. Never silently add a new
+      // destination to a composer when someone connects another account in Buffer.
+      const verify = Effect.fn('Buffer.verify')(function* (settings: BufferSettings) {
+        let api = bufferApi(client, yield* open(settings))
+        let ids = new Set(settings.channels.map((channel) => channel.organizationId))
+        let live = ids.size
+          ? yield* api.listChannels(Array.from(ids, (id) => ({ id })))
+          : yield* api.discover
+        return settings.channels
+          .filter((channel) => {
+            let current = live.find((item) => item.id === channel.id)
+            return (
+              !current ||
+              current.isLocked ||
+              current.isDisconnected ||
+              channel.isLocked ||
+              channel.isDisconnected
+            )
+          })
+          .map((channel) => channel.id)
+      })
 
       // Buffer fetches files from the configured public origin. Catch local development
       // addresses without making a network request while composing.
@@ -161,7 +184,11 @@ export class BufferIntegration extends Context.Service<
       ) {
         let { buffer, siteUrl } = yield* site.saved
         if (!buffer || !siteUrl) return
-        let channels = buffer.channels.filter((channel) => selected.includes(channel.id))
+        let channels = buffer.channels.filter(
+          (channel) =>
+            selected.includes(channel.id) &&
+            !(record.type === 'markdown' && channel.service === 'substack'),
+        )
         if (!channels.length) return
         let started_at = yield* Clock.currentTimeMillis
         let rows = channels.map(({ id, name, service }) => ({
@@ -266,12 +293,25 @@ export class BufferIntegration extends Context.Service<
             name: row.name,
             external_link: row.external_link,
             pending,
-            result: row.result ?? (pending ? null : 'Delivery unknown. Check Buffer.'),
+            result:
+              row.result ??
+              (pending
+                ? null
+                : row.service === 'substack-article'
+                  ? 'Delivery unknown. Check Substack.'
+                  : 'Delivery unknown. Check Buffer.'),
           })
         }
         return results
       })
-      return BufferIntegration.of({ configure, share, receipts, readable, destinations })
+      return BufferIntegration.of({
+        check: verify,
+        configure,
+        share,
+        receipts,
+        readable,
+        destinations,
+      })
     }),
   )
 }

@@ -21,6 +21,7 @@ import { markdownImageNames } from '../../../data/posts/markdown.ts'
 import { PostMedia } from '../../../data/posts/media.ts'
 import { newPostId, type PostIssue, type PostRecord } from '../../../data/posts/post.ts'
 import { PostQueries } from '../../../data/posts/queries.ts'
+import { Substack } from '../../../data/substack/substack.ts'
 import { SiteConfigQueries } from '../../../data/site/queries.ts'
 import {
   MAX_UPLOAD_FILE_SIZE,
@@ -96,8 +97,17 @@ const readComposer = Effect.gen(function* () {
     }
   }
   let ids = (field: string) => formData.getAll(field).filter((value) => typeof value === 'string')
-  let buffer = { selected: ids('buffer'), remembered: ids('buffer_remember') }
-  return { ...form, values: { ...form.values, buffer }, published, linkCard }
+  let buffer = {
+    selected: ids('buffer'),
+    remembered: ids('buffer_remember'),
+    blocked: ids('buffer_blocked'),
+  }
+  return {
+    ...form,
+    values: { ...form.values, buffer, substack: ids('substack')[0] ?? '' },
+    published,
+    linkCard,
+  }
 })
 
 // Loading link cards' ids, which are put in a CSS selector, so nothing else is taken.
@@ -153,12 +163,65 @@ const composePage = (
   published: PostRecord | undefined,
   issues?: readonly PostIssue[],
 ) =>
-  Effect.flatMap(composerProps(values, published, issues), (props) =>
-    adminPage(published ? 'Edit Post' : 'New Post', <ComposePage {...props} />, {
-      styles: COMPOSE_PAGE_STYLES,
-      status: issues ? 400 : 200,
-    }),
+  Effect.gen(function* () {
+    let props = yield* composerProps(values, published, issues)
+    let status = published ? {} : yield* checkIntegrations
+    return yield* adminPage(
+      published ? 'Edit Post' : 'New Post',
+      <ComposePage {...props} {...status} />,
+      {
+        styles: COMPOSE_PAGE_STYLES,
+        status: issues ? 400 : 200,
+      },
+    )
+  })
+
+// Only full page loads wait for these reads. Typing, toggling Markdown and uploading
+// media never need a network round trip to either provider.
+const checkIntegrations = Effect.gen(function* () {
+  let { buffer, substack } = yield* (yield* SiteConfigQueries).saved
+  let bufferApi = yield* BufferIntegration
+  let articles = yield* Substack
+  return yield* Effect.all(
+    {
+      bufferStatus: buffer
+        ? bufferApi.check(buffer).pipe(
+            Effect.timeout('2500 millis'),
+            Effect.match({
+              onSuccess: (blocked) => ({
+                blocked,
+                error: blocked.length
+                  ? 'Some Buffer channels need attention.'
+                  : !buffer.channels.length
+                    ? 'No Buffer channels connected.'
+                    : undefined,
+              }),
+              onFailure: (error) => ({
+                blocked: buffer.channels.map((c) => c.id),
+                error: error._tag === 'TimeoutError' ? 'Buffer check timed out.' : error.message,
+              }),
+            }),
+          )
+        : Effect.succeed(undefined),
+      article: substack
+        ? articles.check(substack).pipe(
+            Effect.timeout('2500 millis'),
+            Effect.match({
+              onSuccess: () => undefined,
+              onFailure: (error) =>
+                error._tag === 'TimeoutError' ? 'Substack check timed out.' : error.message,
+            }),
+            Effect.map((error) => ({
+              name: substack.subdomain ?? '',
+              id: substack.publicationId?.toString() ?? '',
+              error,
+            })),
+          )
+        : Effect.succeed(undefined),
+    },
+    { concurrency: 2 },
   )
+})
 
 const compose = adminOnly(() =>
   composePage({ id: newPostId(), caption: '', photos: [] }, undefined),
@@ -270,7 +333,16 @@ const saveComposer = adminOnly(() =>
       return yield* composePage(values, published, empty)
     }
     return yield* (yield* PostCommands)
-      .save({ post, uploads, issues, bufferChannels: values.buffer.selected }, newPostEmail)
+      .save(
+        {
+          post,
+          uploads,
+          issues,
+          bufferChannels: values.buffer.selected,
+          substack: values.substack,
+        },
+        newPostEmail,
+      )
       .pipe(
         Effect.as(redirect(urls.post(values.id), 303)),
         Effect.catchTag('PostRejected', (rejected) =>

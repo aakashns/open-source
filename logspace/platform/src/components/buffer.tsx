@@ -28,7 +28,7 @@ export function PlatformIcon({ service }: { service: string }): Html {
           <circle cx="12" cy="12" r="4.6" fill="none" stroke="currentColor" stroke-width="2" />
           <circle cx="18" cy="6" r="1.3" />
         </>
-      ) : service === 'substack' ? (
+      ) : service === 'substack' || service === 'substack-article' ? (
         <path d="M2 1h20v2H2zm0 4h20v2H2zm0 4h20v14l-10-6-10 6z" />
       ) : (
         <circle cx="12" cy="12" r="6" />
@@ -43,7 +43,9 @@ export function BufferAccount({ service, name }: { service: string; name: string
       <PlatformIcon service={service} />
       <span>
         {platformLabel(service)}{' '}
-        <span class="muted">{name.startsWith('@') ? name : '@' + name}</span>
+        <span class="muted">
+          {service === 'substack-article' || name.startsWith('@') ? name : '@' + name}
+        </span>
       </span>
     </span>
   )

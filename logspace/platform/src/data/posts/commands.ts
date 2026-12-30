@@ -7,6 +7,7 @@ import { SqlClient } from 'effect/sql'
 import { MediaStorage, mediaKeys } from '../../lib/media-storage.ts'
 import { Secrets } from '../../lib/secrets.ts'
 import { urls } from '../../lib/urls.ts'
+import { Substack } from '../substack/substack.ts'
 import { BufferIntegration } from '../buffer/buffer.ts'
 import { Email, type EmailMessage } from '../site/email.ts'
 import { configuredSite, SiteConfigQueries } from '../site/queries.ts'
@@ -47,6 +48,7 @@ export interface PostSubmission {
   // Problems already found in the submission. One with any isn't saved, though its uploads are.
   readonly issues: readonly PostIssue[]
   // Only the channels explicitly selected on a new post.
+  readonly substack?: string | undefined
   readonly bufferChannels?: readonly string[]
 }
 
@@ -88,6 +90,7 @@ export class PostCommands extends Context.Service<
       let siteConfig = yield* SiteConfigQueries
       let secrets = yield* Secrets
       let mail = yield* Email
+      let substack = yield* Substack
       let buffer = yield* BufferIntegration
       // Where emails are sent from, which outlives the request that published the post.
       let scope = yield* Effect.scope
@@ -189,6 +192,11 @@ export class PostCommands extends Context.Service<
         yield* cleanUp(id)
         if (isNew) {
           yield* Effect.forkIn(announce(id, email), scope)
+          if (record.type === 'markdown' && submission.substack) {
+            yield* substack
+              .share(record, submission.substack)
+              .pipe(Effect.catchCause(() => Effect.logWarning('Could not start Substack delivery')))
+          }
           if (submission.bufferChannels?.length) {
             yield* buffer
               .share(record, submission.bufferChannels)

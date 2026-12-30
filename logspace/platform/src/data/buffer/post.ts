@@ -34,6 +34,7 @@ const platforms = new Map(
 )
 
 export function platformLabel(service: string) {
+  if (service === 'substack-article') return 'Substack'
   return platforms.get(service)?.label ?? service
 }
 
