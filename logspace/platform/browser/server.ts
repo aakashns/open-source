@@ -55,7 +55,7 @@ const network = Layer.succeed(
         if (query.includes('Channels')) return Response.json({ data: { channels: accounts } })
         if (variables.input.channelId === 'substack-id') return Response.json({}, { status: 429 })
         await gate('/publish').promise
-        return Response.json({ data: success() })
+        return Response.json({ data: success('sent', variables.input.channelId) })
       }
       console.log(`FETCH ${url.pathname}`)
       if (url.pathname.startsWith('/held/')) await gate(url.pathname).promise

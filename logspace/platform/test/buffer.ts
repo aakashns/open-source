@@ -13,6 +13,19 @@ export function channel(service: string) {
 }
 export const accounts = ['twitter', 'instagram', 'substack'].map(channel)
 export const organizations = { account: { organizations: [{ id: 'org' }] } }
-export const success = (status = 'sent') => ({
-  createPost: { __typename: 'PostActionSuccess', post: { id: 'remote-post', status, error: null } },
+export const success = (status = 'sent', channelId = 'twitter-id') => ({
+  createPost: {
+    __typename: 'PostActionSuccess',
+    post: {
+      id: 'remote-post',
+      status,
+      error: null,
+      externalLink:
+        status !== 'sent'
+          ? null
+          : channelId === 'instagram-id'
+            ? 'https://www.instagram.com/p/example/'
+            : 'https://x.com/mira/status/123',
+    },
+  },
 })

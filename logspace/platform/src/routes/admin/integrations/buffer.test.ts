@@ -176,7 +176,16 @@ it('commits before Buffer answers, isolates channel failures and never shares re
     'Published',
     'Failed. Rejected [redacted]',
   ])
+  for (let path of ['/posts/' + id, '/posts/' + id + '/social/links']) {
+    let html = await (await app.fetch(path)).text()
+    expect(html).toContain('href="https://x.com/mira/status/123"')
+    expect(html).not.toContain('Rejected')
+    expect(html).not.toContain('share-results')
+    expect(html).not.toContain('View on Substack')
+    expect(html).not.toContain(key)
+  }
   expect(requests).toHaveLength(2)
+  expect(requests.every(({ query }) => query.includes('externalLink'))).toBe(true)
   expect(requests[0]?.variables.input).toMatchObject({
     mode: 'shareNow',
     schedulingType: 'automatic',
@@ -265,7 +274,16 @@ it('reports uncertain network outcomes and rate limits without retrying the muta
   expect(results[0]?.result).toContain('reach Buffer')
   expect(results[1]?.result).toContain('Add a photo')
   expect(results[2]?.result).toContain('rate limit')
+  for (let path of ['/posts/' + id, '/posts/' + id + '/social/links']) {
+    let html = await (await app.fetch(path)).text()
+    expect(html).not.toContain('View on X')
+    expect(html).not.toContain('rate limit')
+    expect(html).not.toContain('share-results')
+    expect(html).not.toContain('View on Substack')
+    expect(html).not.toContain(key)
+  }
   expect(requests).toHaveLength(2)
+  expect(requests.every(({ query }) => query.includes('externalLink'))).toBe(true)
   expect(requests[0]?.variables.input).toMatchObject({
     text: 'My article\n\nhttps://example.com/posts/testpost01',
   })

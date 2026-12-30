@@ -30,6 +30,7 @@ export const urls = {
   linkImage: (version: string, width: number) =>
     negotiatedImageUrl(`/link-images/${version}-${width}.webp`),
   post: (id: string) => `/posts/${encodeURIComponent(id)}`,
+  socialLinks: (id: string) => `/posts/${encodeURIComponent(id)}/social/links`,
   // One of a post's files, from media storage.
   postFile: (id: string, file: string) =>
     `/posts/${encodeURIComponent(id)}/${encodeURIComponent(file)}`,

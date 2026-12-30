@@ -166,7 +166,7 @@ describe('migrations', () => {
       {
         id: '0016',
         name: 'buffer_shares',
-        checksum: 'bd99770c7281074a7577f2fe2e25a5e7f3f06b84c56bc3400129605ba768cc8e',
+        checksum: '776c4ca2ec31b32c44ca6f881d911cd7acfc74aa81d712075f0673a2f0773d73',
         batch: 1,
       },
     ])

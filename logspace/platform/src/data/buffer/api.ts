@@ -44,6 +44,7 @@ const assetList = Schema.Struct({
 const post = Schema.Struct({
   id: Schema.NonEmptyString,
   status: Schema.String,
+  externalLink: Schema.NullOr(Schema.String),
   error: Schema.NullOr(Schema.Struct({ message: Schema.String })),
 })
 const created = Schema.Struct({
@@ -180,7 +181,7 @@ export function bufferApi(client: HttpClient.HttpClient, key: string) {
       `mutation Share($input: CreatePostInput!) {
       createPost(input: $input) {
         __typename
-        ... on PostActionSuccess { post { id status error { message } } }
+        ... on PostActionSuccess { post { id status externalLink error { message } } }
         ... on MutationError { message }
       }
     }`,
@@ -194,11 +195,16 @@ export function bufferApi(client: HttpClient.HttpClient, key: string) {
     }
     let current = createPost.post
     for (let delay of [2, 8, 20]) {
-      if (current.status !== 'sending' && current.status !== 'scheduled') break
+      if (
+        current.status !== 'sending' &&
+        current.status !== 'scheduled' &&
+        !(current.status === 'sent' && !current.externalLink)
+      )
+        break
       yield* Effect.sleep(`${delay} seconds`)
       let next = yield* request(
         `query Delivery($id: PostId!) {
-        post(input: {id: $id}) { id status error { message } }
+        post(input: {id: $id}) { id status externalLink error { message } }
       }`,
         { id: current.id },
         Schema.Struct({ post }),
@@ -208,14 +214,17 @@ export function bufferApi(client: HttpClient.HttpClient, key: string) {
     }
     switch (current.status) {
       case 'sent':
-        return 'Published'
+        return {
+          result: 'Published',
+          externalLink: current.externalLink?.includes(key) ? null : current.externalLink,
+        }
       case 'error':
         return yield* failure(reason(current.error?.message || 'Publishing failed. Check Buffer.'))
       case 'draft':
       case 'needs_approval':
         return yield* failure('Needs approval in Buffer.')
       default:
-        return 'Accepted by Buffer. Check Buffer for delivery.'
+        return { result: 'Accepted by Buffer. Check Buffer for delivery.', externalLink: null }
     }
   })
   return { discover, prepare, publish }

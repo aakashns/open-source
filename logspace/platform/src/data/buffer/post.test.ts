@@ -6,7 +6,7 @@ import twitterText from 'twitter-text'
 
 import { channel, success } from '../../../test/buffer.ts'
 import { bufferApi } from './api.ts'
-import { shareFiles, shareInput, shareText, unavailable } from './post.ts'
+import { shareFiles, shareInput, shareText, socialLink, unavailable } from './post.ts'
 
 const base = { id: 'testpost01', date: '2026-11-27T00:00:00Z' }
 const site = 'https://example.com'
@@ -64,6 +64,25 @@ it('uses a video asset without the poster, and distinguishes Reels from gallery 
   expect(unavailable(channel('linkedin'))).toContain('Not supported')
 })
 
+it('only links to HTTPS posts on the matching social network', () => {
+  for (let invalid of [
+    null,
+    'javascript:alert(1)',
+    'http://x.com/a',
+    'https://x.com.evil.test/',
+    'https://evil.test@x.com/a',
+    'https://instagram.com/p/1',
+  ]) {
+    expect(socialLink('twitter', invalid)).toBeNull()
+  }
+  for (let [service, href] of [
+    ['twitter', 'https://twitter.com/mira/status/123'],
+    ['instagram', 'https://www.instagram.com/p/example/'],
+    ['substack', 'https://substack.com/@mira/note/c-123'],
+  ] as const)
+    expect(socialLink(service, href)).toBe(href)
+})
+
 it('checks delivery of an accepted post without issuing a second mutation', async () => {
   let calls = 0
   let client = HttpClient.make((request) => {
@@ -74,6 +93,7 @@ it('checks delivery of an accepted post without issuing a second mutation', asyn
             post: {
               id: 'remote-post',
               status: 'error',
+              externalLink: null,
               error: { message: 'Channel disconnected' },
             },
           }
@@ -90,6 +110,33 @@ it('checks delivery of an accepted post without issuing a second mutation', asyn
     }).pipe(Effect.provide(TestClock.layer())),
   )
   expect(failure.message).toBe('Channel disconnected')
+  expect(calls).toBe(2)
+})
+
+it('reads the public link when Buffer supplies it after delivery', async () => {
+  let calls = 0
+  let client = HttpClient.make((request) => {
+    let { createPost } = success('sent', 'instagram-id')
+    let data =
+      ++calls === 1
+        ? { createPost: { ...createPost, post: { ...createPost.post, externalLink: null } } }
+        : { post: createPost.post }
+    return Effect.succeed(HttpClientResponse.fromWeb(request, Response.json({ data })))
+  })
+  let api = bufferApi(client, 'mock-key')
+  let delivery = await Effect.runPromise(
+    Effect.gen(function* () {
+      let fiber = yield* Effect.forkChild(
+        api.publish(shareInput(instagram, text('Hello'), site, ['photo'])),
+      )
+      yield* TestClock.adjust('2 seconds')
+      return yield* Fiber.join(fiber)
+    }).pipe(Effect.provide(TestClock.layer())),
+  )
+  expect(delivery).toEqual({
+    result: 'Published',
+    externalLink: 'https://www.instagram.com/p/example/',
+  })
   expect(calls).toBe(2)
 })
 

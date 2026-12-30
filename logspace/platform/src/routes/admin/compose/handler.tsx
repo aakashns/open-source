@@ -135,6 +135,10 @@ const composerProps = (
       linkPreview,
       linkCardId,
       siteUrl,
+      receipts:
+        published && !previewOnly
+          ? yield* (yield* BufferIntegration).receipts(published.id)
+          : undefined,
       channels:
         !previewOnly && !published && buffer
           ? yield* (yield* BufferIntegration).destinations(buffer, record, siteUrl)

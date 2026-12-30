@@ -11,22 +11,40 @@ const platforms = new Map(
   Object.entries({
     twitter: {
       label: 'X (Twitter)',
+      domains: ['x.com', 'twitter.com'],
       photos: 4,
       limit: 280,
       length: (s: string) => twitterText.parseTweet(s).weightedLength,
     },
     instagram: {
       label: 'Instagram',
+      domains: ['instagram.com'],
       photos: 20,
       limit: 2200,
       length: (s: string) => s.replaceAll('\n', '\r\n').length,
     },
-    substack: { label: 'Substack Notes', photos: 6, limit: 10000, length: (s: string) => s.length },
+    substack: {
+      label: 'Substack Notes',
+      domains: ['substack.com'],
+      photos: 6,
+      limit: 10000,
+      length: (s: string) => s.length,
+    },
   }),
 )
 
 export function platformLabel(service: string) {
   return platforms.get(service)?.label ?? service
+}
+
+// Only publish links to the destination service, never Buffer's dashboard or arbitrary URLs.
+export function socialLink(service: string, value: string | null) {
+  let url = value && URL.parse(value)
+  if (!url || url.protocol !== 'https:' || url.username || url.password || url.port) return null
+  let matches = platforms
+    .get(service)
+    ?.domains.some((domain) => url.hostname === domain || url.hostname.endsWith('.' + domain))
+  return matches ? url.href : null
 }
 
 // Check both when showing the choices and when sending. Never drop part of a gallery.

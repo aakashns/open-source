@@ -6,6 +6,21 @@
     overflow-wrap: anywhere;
   }
 
+  .buffer-list > .tooltip {
+    justify-self: start;
+    & > [data-tooltip] {
+      left: 0;
+      right: auto;
+      width: max-content;
+      max-width: min(17rem, 80vw);
+      white-space: normal;
+    }
+    &:focus-within > [data-tooltip] {
+      opacity: 1;
+      transform: none;
+    }
+  }
+
   .buffer-row,
   .buffer-account {
     display: flex;

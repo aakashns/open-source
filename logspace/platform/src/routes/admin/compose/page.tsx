@@ -61,6 +61,7 @@ export const COMPOSER_IDS = {
 
 export interface ComposerProps {
   readonly values: ComposeValues
+  readonly receipts?: readonly ShareReceipt[] | undefined
   readonly channels?: readonly Destination[] | undefined
   // The post as it'd be posted now, its files served from /admin.
   readonly post: Post
@@ -131,6 +132,7 @@ export function ComposePage(props: ComposerProps): Html {
         </div>
         <ComposerChannels {...props} />
       </form>
+      {props.receipts?.length ? <ShareResults id={values.id} receipts={props.receipts} /> : null}
       {published ? <DeleteDialog id={values.id} /> : null}
       <DropOverlay />
       <section aria-labelledby="preview-heading" class="composer-preview">
@@ -495,21 +497,26 @@ export function ComposerChannels({ channels, values }: ComposerProps): Html {
       class="buffer-list"
       data-attr:inert="$_uploading"
     >
-      <strong>Cross-post with Buffer</strong>
       {channels.map(({ channel, reason }) => {
         let { id } = channel
         let selected =
           !values.buffer ||
           values.buffer.selected.includes(id) ||
           values.buffer.remembered.includes(id)
-        return (
-          <label class="buffer-row">
-            <Checkbox name="buffer" value={id} disabled={!!reason} checked={selected && !reason} />
+        let row = (
+          <label class="buffer-row" tabindex={reason ? 0 : undefined} aria-description={reason}>
+            <Checkbox
+              aria-description={reason}
+              name="buffer"
+              value={id}
+              disabled={!!reason}
+              checked={selected && !reason}
+            />
             <BufferAccount {...channel} />
-            {reason ? <span class="buffer-note">{reason}</span> : null}
             {reason && selected ? <input type="hidden" name="buffer_remember" value={id} /> : null}
           </label>
         )
+        return reason ? <Tooltip label={reason}>{row}</Tooltip> : row
       })}
     </div>
   )
@@ -532,7 +539,7 @@ export function ShareResults({
       data-src={urls.admin.bufferReceipts(id)}
       {...(pending ? { 'data-init__delay.1500ms': '@get(el.dataset.src)' } : {})}
     >
-      <strong>Buffer · Only visible to you</strong>
+      <strong>Buffer delivery</strong>
       {receipts.map((row) => (
         <div class="buffer-row">
           <BufferAccount {...row} />

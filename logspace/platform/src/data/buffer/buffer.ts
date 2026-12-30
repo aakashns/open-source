@@ -16,7 +16,7 @@ import {
   unreadableSecretMessage,
 } from '../site/site.ts'
 import { bufferApi, BufferFailure } from './api.ts'
-import { shareFiles, shareInput, unavailable } from './post.ts'
+import { shareFiles, shareInput, socialLink, unavailable } from './post.ts'
 
 export interface Destination {
   channel: BufferChannel
@@ -27,6 +27,7 @@ export interface ShareReceipt {
   service: string
   name: string
   result: string | null
+  external_link: string | null
 }
 
 export class BufferIntegration extends Context.Service<
@@ -157,20 +158,28 @@ export class BufferIntegration extends Context.Service<
             targets,
             ({ channel, reason: problem }) =>
               Effect.gen(function* () {
-                let result = problem
-                  ? 'Skipped. ' + problem
+                let { result, externalLink } = problem
+                  ? { result: 'Skipped. ' + problem, externalLink: null }
                   : yield* Cache.get(uploads, channel.organizationId).pipe(
                       Effect.flatMap(({ api, ids }) =>
                         api.publish(shareInput(channel, record, siteUrl, ids)),
                       ),
                       Effect.catchTag('BufferFailure', (error) =>
-                        Effect.succeed(
-                          (error.uncertain ? 'Delivery unknown. ' : 'Failed. ') + error.message,
-                        ),
+                        Effect.succeed({
+                          result:
+                            (error.uncertain ? 'Delivery unknown. ' : 'Failed. ') + error.message,
+                          externalLink: null,
+                        }),
                       ),
-                      Effect.catchCause(() => Effect.succeed('Delivery unknown. Check Buffer.')),
+                      Effect.catchCause(() =>
+                        Effect.succeed({
+                          result: 'Delivery unknown. Check Buffer.',
+                          externalLink: null,
+                        }),
+                      ),
                     )
-                yield* sql`update buffer_shares set result = ${result}
+                yield* sql`update buffer_shares set result = ${result},
+                  external_link = ${socialLink(channel.service, externalLink)}
                   where post_id = ${record.id} and channel_id = ${channel.id} and started_at = ${started_at}`.pipe(
                   Effect.orDie,
                 )
@@ -187,7 +196,7 @@ export class BufferIntegration extends Context.Service<
       let receipts = Effect.fn('Buffer.receipts')(function* (postId: string) {
         let rows = yield* sql<
           ShareReceipt & { started_at: number }
-        >`select service, name, result, started_at
+        >`select service, name, result, started_at, external_link
           from buffer_shares where post_id = ${postId} order by rowid`.pipe(Effect.orDie)
         // A server restart can interrupt delivery. An ambiguous mutation must not be replayed.
         let now = yield* Clock.currentTimeMillis
