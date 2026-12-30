@@ -6,6 +6,7 @@ import { Effect, Layer } from 'effect'
 import { FetchHttpClient, HttpRouter } from 'effect/http'
 import { SqlClient } from 'effect/sql'
 
+import { BufferIntegration } from './data/buffer/buffer.ts'
 import { LinkPreviews } from './data/link-previews/link-previews.ts'
 import { PostCommands } from './data/posts/commands.ts'
 import { PostMedia } from './data/posts/media.ts'
@@ -79,6 +80,16 @@ const IntegrationHttp = FetchHttpClient.layer.pipe(
 const TurnstileLive = Turnstile.layer.pipe(
   Layer.provide([SiteConfigQueriesLive, Secrets.layer, IntegrationHttp]),
 )
+const BufferLive = BufferIntegration.layer.pipe(
+  Layer.provide([
+    MigratedDatabase,
+    MediaStorage.layer,
+    SiteConfigQueriesLive,
+    PostQueriesLive,
+    Secrets.layer,
+    IntegrationHttp,
+  ]),
+)
 const EmailLive = Email.layer.pipe(
   Layer.provide([MigratedDatabase, SiteConfigQueriesLive, Secrets.layer, IntegrationHttp]),
 )
@@ -94,6 +105,7 @@ export const AppServices = Layer.mergeAll(
   Assets.layer,
   Secrets.layer,
   AdminAuth.layer.pipe(Layer.provide(MigratedDatabase)),
+  BufferLive,
   PostCommands.layer.pipe(
     Layer.provide([
       MigratedDatabase,
@@ -103,6 +115,7 @@ export const AppServices = Layer.mergeAll(
       SiteConfigQueriesLive,
       Secrets.layer,
       EmailLive,
+      BufferLive,
     ]),
   ),
   SiteConfigCommands.layer.pipe(
@@ -113,6 +126,7 @@ export const AppServices = Layer.mergeAll(
       SiteConfigQueriesLive,
       Secrets.layer,
       EmailLive,
+      BufferLive,
       TurnstileLive,
     ]),
   ),

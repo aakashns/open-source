@@ -8,6 +8,7 @@ import { createInterface } from 'node:readline'
 
 import { AppConfig } from '../src/lib/config.ts'
 import { PublicNetwork } from '../src/lib/public-http.ts'
+import { accounts, organizations, success } from '../test/buffer.ts'
 import { makeServer } from '../src/server.ts'
 
 const [directory, password, secret] = process.argv.slice(2)
@@ -44,7 +45,18 @@ const network = Layer.succeed(
   PublicNetwork,
   PublicNetwork.of({
     resolve: async () => ['93.184.215.14'],
-    fetch: async (url) => {
+    fetch: async (url, init) => {
+      if (url.hostname === 'uploads.buffer.com') {
+        return Response.json({ id: 'fixture-asset', status: 'ready' })
+      }
+      if (url.hostname === 'api.buffer.com') {
+        let { query, variables } = await new Response(init.body).json()
+        if (query.includes('Organizations')) return Response.json({ data: organizations })
+        if (query.includes('Channels')) return Response.json({ data: { channels: accounts } })
+        if (variables.input.channelId === 'substack-id') return Response.json({}, { status: 429 })
+        await gate('/publish').promise
+        return Response.json({ data: success('sent', variables.input.channelId) })
+      }
       console.log(`FETCH ${url.pathname}`)
       if (url.pathname.startsWith('/held/')) await gate(url.pathname).promise
       return new Response(`<title>Page ${url.pathname}</title>`, {

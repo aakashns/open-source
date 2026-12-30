@@ -31,6 +31,15 @@ In **Markdown** mode, choose **Add photos** or drop an image to append a line li
 
 Keep images beside your local Markdown file. LogSpace serves them at `/posts/<id>/mountain.jpg` and includes them in email and RSS. External images like `![A mountain at sunset](https://example.com/mountain.jpg)` work too.
 
+### Cross-post with Buffer
+
+1. Create a [free Buffer account](https://buffer.com/pricing). In **Channels**, connect up to three accounts. LogSpace supports X, Instagram Business or Creator, and Substack Notes.
+2. In [Buffer → Settings → API](https://publish.buffer.com/settings/api), create a personal key with `account:read`, `posts:read`, `posts:write`, `assets:read` and `assets:write` permissions. Copy it into **LogSpace → Admin → Integrations → Buffer** and select **Connect**. Use **Refresh** after changing channels in Buffer.
+3. In **New Post**, review the checked destinations before selecting **Post**. Instagram needs a photo or video. Buffer fetches attachments from your public site, so make sure the site URL in **Branding** is reachable from the internet.
+4. When Buffer confirms delivery and provides a link, everyone can open the social post from the icon beside the timestamp on the LogSpace post page. Check per-channel results under **Admin → Posts → Edit Post**. If delivery is uncertain, check Buffer before posting again. Edits and deletions in LogSpace leave social posts alone.
+
+LogSpace encrypts the saved key with your session secret. **Disconnect** removes it from LogSpace. You can also revoke it in Buffer.
+
 ## Updates and backups
 
 ```sh

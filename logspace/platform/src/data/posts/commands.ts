@@ -7,6 +7,7 @@ import { SqlClient } from 'effect/sql'
 import { MediaStorage, mediaKeys } from '../../lib/media-storage.ts'
 import { Secrets } from '../../lib/secrets.ts'
 import { urls } from '../../lib/urls.ts'
+import { BufferIntegration } from '../buffer/buffer.ts'
 import { Email, type EmailMessage } from '../site/email.ts'
 import { configuredSite, SiteConfigQueries } from '../site/queries.ts'
 import type { SiteConfig } from '../site/site.ts'
@@ -45,6 +46,8 @@ export interface PostSubmission {
   readonly uploads: readonly { readonly name: string; readonly file: Blob }[]
   // Problems already found in the submission. One with any isn't saved, though its uploads are.
   readonly issues: readonly PostIssue[]
+  // Only the channels explicitly selected on a new post.
+  readonly bufferChannels?: readonly string[]
 }
 
 // The email telling a subscriber about a new post, with its files' full URLs, and the link for them
@@ -85,6 +88,7 @@ export class PostCommands extends Context.Service<
       let siteConfig = yield* SiteConfigQueries
       let secrets = yield* Secrets
       let mail = yield* Email
+      let buffer = yield* BufferIntegration
       // Where emails are sent from, which outlives the request that published the post.
       let scope = yield* Effect.scope
 
@@ -183,7 +187,14 @@ export class PostCommands extends Context.Service<
           return existing.length === 0
         }).pipe(sql.withTransaction, Effect.orDie)
         yield* cleanUp(id)
-        if (isNew) yield* Effect.forkIn(announce(id, email), scope)
+        if (isNew) {
+          yield* Effect.forkIn(announce(id, email), scope)
+          if (submission.bufferChannels?.length) {
+            yield* buffer
+              .share(record, submission.bufferChannels)
+              .pipe(Effect.catchCause(() => Effect.logWarning('Could not start Buffer delivery')))
+          }
+        }
         return record
       })
 

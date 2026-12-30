@@ -70,8 +70,9 @@ describe('migrations', () => {
       '0013_drop_push_subscriptions',
       '0014_index_posts_by_date',
       '0015_normalize_post_dates',
+      '0016_buffer_shares',
     ])
-    expect(await migrate(file)).toHaveLength(14)
+    expect(await migrate(file)).toHaveLength(15)
     expect(await migrate(file)).toEqual([])
 
     let db = new Database(file, { readonly: true })
@@ -160,6 +161,12 @@ describe('migrations', () => {
         id: '0015',
         name: 'normalize_post_dates',
         checksum: '247e9d0bff168a1f12673f6436b37e080617bedd4ee2bdf5789f4679a404f47e',
+        batch: 1,
+      },
+      {
+        id: '0016',
+        name: 'buffer_shares',
+        checksum: '7af0daefae731ddd188b21c0dbef44b6672e2f40067be2193a9f2201f05dbf71',
         batch: 1,
       },
     ])

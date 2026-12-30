@@ -6,6 +6,8 @@ import { SqlClient } from 'effect/sql'
 import { ICON_FILES, Images, type ProcessedSiteImage } from '../../lib/images.ts'
 import { MediaStorage, mediaKeys } from '../../lib/media-storage.ts'
 import { Secrets } from '../../lib/secrets.ts'
+import type { BufferFailure } from '../buffer/api.ts'
+import { BufferIntegration } from '../buffer/buffer.ts'
 import { Email } from './email.ts'
 import { SiteConfigQueries } from './queries.ts'
 import {
@@ -112,6 +114,8 @@ export class SiteConfigCommands extends Context.Service<
       keys: TurnstileKeys,
       enabled: boolean,
     ) => Effect.Effect<void, TurnstileKeysRejected>
+    // Validate a new key or refresh the channels for the saved one.
+    readonly saveBuffer: (key?: string) => Effect.Effect<void, BufferFailure>
     // Saves how the site sends email, sealing its secret access key or API key. One left empty
     // keeps the saved one.
     readonly saveEmail: (form: EmailForm) => Effect.Effect<void, EmailSettingsRejected>
@@ -133,6 +137,7 @@ export class SiteConfigCommands extends Context.Service<
       let images = yield* Images
       let queries = yield* SiteConfigQueries
       let secrets = yield* Secrets
+      let buffer = yield* BufferIntegration
       let services = Context.make(SiteConfigQueries, queries).pipe(
         Context.add(Email, yield* Email),
         Context.add(Turnstile, yield* Turnstile),
@@ -334,6 +339,12 @@ export class SiteConfigCommands extends Context.Service<
         update: (...args) => mutations.withPermit(Effect.uninterruptible(update(...args))),
         saveTurnstile: (keys, enabled) =>
           mutations.withPermit(Effect.uninterruptible(saveTurnstile(keys, enabled))),
+        saveBuffer: (key) =>
+          mutations.withPermit(
+            buffer
+              .configure(key)
+              .pipe(Effect.flatMap((settings) => write(['buffer'], { buffer: settings }))),
+          ),
         saveEmail: (form) => mutations.withPermit(Effect.uninterruptible(saveEmail(form))),
         saveSubscriptions: (enabled) =>
           mutations.withPermit(Effect.uninterruptible(saveSubscriptions(enabled))),

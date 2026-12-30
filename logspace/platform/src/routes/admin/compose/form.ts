@@ -15,6 +15,7 @@ import {
 
 export interface ComposeValues {
   readonly id: string
+  readonly buffer?: { selected: string[]; remembered: string[] }
   // As typed.
   readonly caption: string
   readonly markdown?: string

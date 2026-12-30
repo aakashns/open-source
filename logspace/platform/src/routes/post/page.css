@@ -9,6 +9,48 @@
     padding-block: 2rem;
   }
 
+  /* Fit the links into the unused part of the timestamp line, even during delivery. */
+  .post-page .post-meta > p {
+    display: flex;
+    align-items: center;
+    min-width: 0;
+
+    & > span:first-child {
+      flex: none;
+      max-width: 100%;
+    }
+  }
+
+  @media (width < 22rem) {
+    .post-page .post-meta:has(#social-links a) {
+      gap: 0;
+    }
+  }
+
+  #social-links:not([hidden]) {
+    display: flex;
+    overflow-x: auto;
+    scrollbar-width: none;
+    padding-inline-start: 0.25rem;
+
+    & a {
+      display: grid;
+      place-items: center;
+      width: 1.5rem;
+      min-width: 0.875rem;
+      height: 1.5rem;
+      outline-offset: -2px;
+
+      &:hover {
+        color: var(--foreground);
+      }
+    }
+    & svg {
+      width: 0.875rem;
+      height: 0.875rem;
+    }
+  }
+
   .back-home {
     align-self: flex-start;
     margin-inline-start: -0.625rem;

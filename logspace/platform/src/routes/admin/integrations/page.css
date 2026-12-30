@@ -85,3 +85,9 @@
     display: none;
   }
 }
+
+@layer components {
+  .buffer-actions {
+    flex-wrap: wrap;
+  }
+}

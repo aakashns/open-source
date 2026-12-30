@@ -1,16 +1,37 @@
 // A post's page, and its files.
 import { Effect } from 'effect'
-import { HttpRouter } from 'effect/http'
+import { HttpRouter, HttpServerResponse } from 'effect/http'
 
 import { Document } from '../../components/document.tsx'
+import { BufferIntegration } from '../../data/buffer/buffer.ts'
 import { LinkPreviews } from '../../data/link-previews/link-previews.ts'
 import { PostMedia } from '../../data/posts/media.ts'
+import { isPostId } from '../../data/posts/post.ts'
 import { getPostMeta, getPriorityImage } from '../../data/posts/presentation.ts'
 import { PostQueries } from '../../data/posts/queries.ts'
 import { configuredSite } from '../../data/site/queries.ts'
 import { pageContext, pageResponse, param, requestUrl } from '../../lib/http/pages.ts'
 import { fileResponse, IMMUTABLE, notFound, needsWebpFallback } from '../../lib/http/responses.ts'
-import { POST_PAGE_STYLES, PostNotFound, PostPage } from './page.tsx'
+import { POST_PAGE_STYLES, PostNotFound, PostPage, SocialLinks } from './page.tsx'
+
+// Only confirmed destination URLs leave the admin. Pending posts refresh this fragment
+// while LogSpace checks delivery in the background.
+const socialLinks = Effect.fn('socialLinks')(function* (id: string) {
+  let rows = yield* (yield* BufferIntegration).receipts(id)
+  let links = rows.flatMap(({ service, external_link }) =>
+    external_link ? [{ service, href: external_link }] : [],
+  )
+  return <SocialLinks id={id} links={links} pending={rows.some((row) => row.pending)} />
+})
+
+const refreshLinks = Effect.gen(function* () {
+  let id = yield* param('id')
+  if (!isPostId(id)) return notFound()
+  return HttpServerResponse.text((yield* socialLinks(id)).value, {
+    contentType: 'text/html; charset=utf-8',
+    headers: { 'Datastar-Mode': 'replace', 'Cache-Control': 'no-store' },
+  })
+})
 
 const showPost = Effect.gen(function* () {
   let page = yield* pageContext
@@ -30,6 +51,7 @@ const showPost = Effect.gen(function* () {
     )
   }
   let site = yield* configuredSite
+  let links = yield* socialLinks(post.id)
   let preview = yield* (yield* LinkPreviews).forPost(post)
   return pageResponse(
     page,
@@ -39,7 +61,7 @@ const showPost = Effect.gen(function* () {
       preloadImage={getPriorityImage(post)}
       styles={POST_PAGE_STYLES}
     >
-      <PostPage post={post} siteUrl={site.siteUrl} preview={preview} />
+      <PostPage links={links} post={post} siteUrl={site.siteUrl} preview={preview} />
     </Document>,
   )
 })
@@ -74,5 +96,6 @@ const postFile = Effect.gen(function* () {
 
 export const PostRoutes = HttpRouter.addAll([
   HttpRouter.route('GET', '/posts/:id', showPost),
+  HttpRouter.route('GET', '/posts/:id/social/links', refreshLinks),
   HttpRouter.route('GET', '/posts/:id/:file', postFile),
 ])

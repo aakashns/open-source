@@ -1,5 +1,6 @@
 import type { Child, Html } from '#jsx/jsx-runtime'
 
+import { BufferAccount, BUFFER_STYLES } from '../../../components/buffer.tsx'
 import { stylesheet } from '../../../components/stylesheet.ts'
 import { CaretDownIcon } from '../../../components/icons.tsx'
 import { TURNSTILE_STYLES, TurnstileWidget } from '../../../components/turnstile.tsx'
@@ -17,8 +18,10 @@ import {
 import { Input } from '../../../components/ui/input.tsx'
 import { NativeSelect, NATIVE_SELECT_STYLES } from '../../../components/ui/native-select.tsx'
 import { Separator, SEPARATOR_STYLES } from '../../../components/ui/separator.tsx'
+import { unavailable } from '../../../data/buffer/post.ts'
 import type { EmailFailure, EmailStatus } from '../../../data/site/email.ts'
 import {
+  type BufferChannel,
   EMAILS_PER_HOUR,
   type EmailForm,
   type EmailIssue,
@@ -32,6 +35,7 @@ import { BackLink } from '../layout.tsx'
 import css from './page.css' with { type: 'text' }
 
 export const INTEGRATIONS_PAGE_STYLES =
+  BUFFER_STYLES +
   FIELDS_STYLES +
   ALERT_STYLES +
   BADGE_STYLES +
@@ -73,6 +77,7 @@ export interface EmailSectionProps {
 export function IntegrationsPage(props: {
   turnstile: TurnstileSectionProps
   email: EmailSectionProps
+  buffer: BufferSectionProps
 }): Html {
   return (
     <section class="admin-page">
@@ -84,6 +89,7 @@ export function IntegrationsPage(props: {
       <div class="integrations">
         <TurnstileSection {...props.turnstile} />
         <EmailSection {...props.email} />
+        <BufferSection {...props.buffer} />
         <Separator />
       </div>
     </section>
@@ -643,4 +649,80 @@ function failureMessage(failure: TurnstileFailure): Child {
           return 'Cloudflare’s answer couldn’t be read. Try again later.'
       }
   }
+}
+
+export interface BufferSectionProps {
+  unreadable: boolean
+  channels?: readonly BufferChannel[] | undefined
+  notice?: string
+  error?: string
+}
+
+function BufferSection({ channels, notice, error, unreadable }: BufferSectionProps): Html {
+  let badge = unreadable ? STATUSES.SecretUnreadable : channels ? STATUSES.SetUp : STATUSES.NotSetUp
+  return (
+    <Integration
+      id="buffer"
+      title="Buffer"
+      open={!!notice || !!error}
+      badge={<Badge variant={badge.variant}>{badge.label}</Badge>}
+    >
+      <p class="muted">
+        Cross-post new posts to X, Instagram Business or Creator accounts and Substack Notes.
+        Connect up to three channels on <a href="https://buffer.com/pricing">Buffer’s free plan</a>,
+        then create a personal key in{' '}
+        <a href="https://publish.buffer.com/settings/api">Settings → API</a> with permission to read
+        your account and to read and write posts and assets.
+      </p>
+      {notice ? (
+        <Alert role="status">
+          <AlertTitle>{notice}</AlertTitle>
+        </Alert>
+      ) : null}
+      {error ? (
+        <Alert variant="destructive">
+          <AlertTitle>{error}</AlertTitle>
+        </Alert>
+      ) : null}
+      {channels ? (
+        <div class="buffer-list">
+          {channels.length === 0 ? (
+            <p>No channels yet. Connect one in Buffer, then refresh.</p>
+          ) : null}
+          {channels.map((channel) => (
+            <div class="buffer-row">
+              <BufferAccount {...channel} />
+              <span class="buffer-note">{unavailable(channel) ?? 'Connected'}</span>
+            </div>
+          ))}
+        </div>
+      ) : null}
+      <form method="post" action={urls.admin.saveBuffer()}>
+        <FieldGroup>
+          <LabelledField label="Buffer API key" for="buffer-key">
+            <Input
+              id="buffer-key"
+              name="apiKey"
+              type="password"
+              autocomplete="off"
+              placeholder={channels ? 'Enter a new key to replace the saved one' : undefined}
+            />
+          </LabelledField>
+          <div class="actions buffer-actions">
+            <Button type="submit">{channels ? 'Replace key' : 'Connect'}</Button>
+            {channels ? (
+              <>
+                <Button type="submit" formaction={urls.admin.refreshBuffer()} variant="outline">
+                  Refresh
+                </Button>
+                <Button type="submit" formaction={urls.admin.removeBuffer()} variant="destructive">
+                  Disconnect
+                </Button>
+              </>
+            ) : null}
+          </div>
+        </FieldGroup>
+      </form>
+    </Integration>
+  )
 }

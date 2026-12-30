@@ -26,7 +26,7 @@ export function AdminIndexPage(): Html {
           {
             href: urls.admin.integrations(),
             title: 'Integrations',
-            text: 'Services the site connects to: Cloudflare Turnstile, and email.',
+            text: 'Connect Cloudflare Turnstile, email and Buffer.',
           },
           {
             href: urls.admin.subscribers(),
