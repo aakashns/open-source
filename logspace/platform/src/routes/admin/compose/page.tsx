@@ -530,7 +530,7 @@ export function ShareResults({
   receipts: readonly ShareReceipt[]
 }): Html {
   if (!receipts.length) return <div id="share-results" hidden />
-  let pending = receipts.some((row) => row.result === null)
+  let pending = receipts.some((row) => row.pending)
   return (
     <section
       id="share-results"

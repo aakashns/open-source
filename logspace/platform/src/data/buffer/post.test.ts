@@ -4,7 +4,7 @@ import { HttpClient, HttpClientResponse } from 'effect/http'
 import { TestClock } from 'effect/testing'
 import twitterText from 'twitter-text'
 
-import { channel, success } from '../../../test/buffer.ts'
+import { channel } from '../../../test/buffer.ts'
 import { bufferApi } from './api.ts'
 import { shareFiles, shareInput, shareText, socialLink, unavailable } from './post.ts'
 
@@ -81,63 +81,6 @@ it('only links to HTTPS posts on the matching social network', () => {
     ['substack', 'https://substack.com/@mira/note/c-123'],
   ] as const)
     expect(socialLink(service, href)).toBe(href)
-})
-
-it('checks delivery of an accepted post without issuing a second mutation', async () => {
-  let calls = 0
-  let client = HttpClient.make((request) => {
-    let data =
-      ++calls === 1
-        ? success('sending')
-        : {
-            post: {
-              id: 'remote-post',
-              status: 'error',
-              externalLink: null,
-              error: { message: 'Channel disconnected' },
-            },
-          }
-    return Effect.succeed(HttpClientResponse.fromWeb(request, Response.json({ data })))
-  })
-  let api = bufferApi(client, 'mock-key')
-  let failure = await Effect.runPromise(
-    Effect.gen(function* () {
-      let fiber = yield* Effect.forkChild(
-        Effect.flip(api.publish(shareInput(notes, text('Hello'), site, []))),
-      )
-      yield* TestClock.adjust('2 seconds')
-      return yield* Fiber.join(fiber)
-    }).pipe(Effect.provide(TestClock.layer())),
-  )
-  expect(failure.message).toBe('Channel disconnected')
-  expect(calls).toBe(2)
-})
-
-it('reads the public link when Buffer supplies it after delivery', async () => {
-  let calls = 0
-  let client = HttpClient.make((request) => {
-    let { createPost } = success('sent', 'instagram-id')
-    let data =
-      ++calls === 1
-        ? { createPost: { ...createPost, post: { ...createPost.post, externalLink: null } } }
-        : { post: createPost.post }
-    return Effect.succeed(HttpClientResponse.fromWeb(request, Response.json({ data })))
-  })
-  let api = bufferApi(client, 'mock-key')
-  let delivery = await Effect.runPromise(
-    Effect.gen(function* () {
-      let fiber = yield* Effect.forkChild(
-        api.publish(shareInput(instagram, text('Hello'), site, ['photo'])),
-      )
-      yield* TestClock.adjust('2 seconds')
-      return yield* Fiber.join(fiber)
-    }).pipe(Effect.provide(TestClock.layer())),
-  )
-  expect(delivery).toEqual({
-    result: 'Published',
-    externalLink: 'https://www.instagram.com/p/example/',
-  })
-  expect(calls).toBe(2)
 })
 
 it('waits for processing media and preserves gallery order when Buffer returns reversed IDs', async () => {

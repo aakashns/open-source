@@ -1,5 +1,6 @@
 import { afterAll, beforeEach, expect, it } from 'bun:test'
-import { Effect } from 'effect'
+import { Clock, Effect } from 'effect'
+import { TestClock } from 'effect/testing'
 import { SqlClient } from 'effect/sql'
 
 import { makeTestApp } from '../../../../test/app.ts'
@@ -197,6 +198,71 @@ it('commits before Buffer answers, isolates channel failures and never shares re
   expect(await result.text()).not.toContain(key)
   await post('/admin/posts/' + id + '/delete', new URLSearchParams())
   expect(await app.run(BufferIntegration.use((buffer) => buffer.receipts(id)))).toEqual([])
+})
+
+it('reconciles a late social URL after 30 seconds, a rate limit and delivery without a link', async () => {
+  await connect()
+  requests = []
+  let reads = 0
+  answer = ({ query }) => {
+    if (query.includes('mutation Share')) return data(success('sending'))
+    reads++
+    if (reads === 2) return new Response('', { status: 429 })
+    let { createPost } = success(reads < 3 ? 'sending' : 'sent')
+    return data({
+      post: { ...createPost.post, externalLink: reads < 4 ? null : createPost.post.externalLink },
+    })
+  }
+  let body = new URLSearchParams({ post_id: id, caption: 'Later', buffer: 'twitter-id' })
+  expect((await post('/admin/posts', body)).status).toBe(303)
+  expect((await finalReceipts())[0]?.pending).toBe(true)
+  let start = await app.run(Clock.currentTimeMillis)
+  await app.run(
+    Effect.gen(function* () {
+      let buffer = yield* BufferIntegration
+      yield* TestClock.setTime(start)
+      for (let delay of ['3 seconds', '10 seconds', '25 seconds', '15 seconds'] as const) {
+        yield* TestClock.adjust(delay)
+        yield* Effect.all([buffer.receipts(id), buffer.receipts(id)], { concurrency: 2 })
+      }
+      yield* TestClock.adjust('1 second')
+      let row = (yield* buffer.receipts(id))[0]
+      expect(row?.pending).toBe(false)
+      expect(row?.external_link).toBe('https://x.com/mira/status/123')
+    }).pipe(Effect.provide(TestClock.layer())),
+  )
+  expect(reads).toBe(4)
+  expect(requests).toHaveLength(5)
+  expect(requests.slice(1).every(({ variables }) => variables.id === 'remote-post')).toBe(true)
+  expect(await (await app.fetch('/posts/' + id)).text()).toContain('View on X')
+})
+
+it('shows a late delivery failure privately and stops reading its status', async () => {
+  await connect()
+  requests = []
+  answer = ({ query }) =>
+    query.includes('mutation Share')
+      ? data(success('sending'))
+      : data({
+          post: { ...success('error').createPost.post, error: { message: 'Channel disconnected' } },
+        })
+  let body = new URLSearchParams({ post_id: id, caption: 'Hello', buffer: 'twitter-id' })
+  await post('/admin/posts', body)
+  await finalReceipts()
+  let start = await app.run(Clock.currentTimeMillis)
+  await app.run(
+    Effect.gen(function* () {
+      let buffer = yield* BufferIntegration
+      yield* TestClock.setTime(start + 5_000)
+      yield* buffer.receipts(id)
+      yield* TestClock.adjust('1 minute')
+      let row = (yield* buffer.receipts(id))[0]
+      expect(row?.pending).toBe(false)
+      expect(row?.result).toContain('Channel disconnected')
+    }).pipe(Effect.provide(TestClock.layer())),
+  )
+  expect(requests).toHaveLength(2)
+  expect(await (await app.fetch('/posts/' + id)).text()).not.toContain('Channel disconnected')
 })
 
 it('sends public image URLs in order and never publishes to locked, personal or unselected channels', async () => {

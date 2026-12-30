@@ -15,7 +15,7 @@ import {
   type BufferSettings,
   unreadableSecretMessage,
 } from '../site/site.ts'
-import { bufferApi, BufferFailure } from './api.ts'
+import { bufferApi, BufferFailure, completed, type Delivery } from './api.ts'
 import { shareFiles, shareInput, socialLink, unavailable } from './post.ts'
 
 export interface Destination {
@@ -28,6 +28,23 @@ export interface ShareReceipt {
   name: string
   result: string | null
   external_link: string | null
+  pending: boolean
+}
+
+interface ReceiptRow extends Omit<ShareReceipt, 'pending'> {
+  channel_id: string
+  started_at: number
+  pending_id: string | null
+  checked_at: number | null
+}
+
+// A late video or destination URL can take minutes. Back off across views and restarts.
+function checkInterval(age: number) {
+  if (age < 10_000) return 2_000
+  if (age < 60_000) return 10_000
+  if (age < 600_000) return 60_000
+  if (age < 3_600_000) return 600_000
+  return 86_400_000
 }
 
 export class BufferIntegration extends Context.Service<
@@ -121,6 +138,21 @@ export class BufferIntegration extends Context.Service<
         return { apiKey, channels }
       })
 
+      const recordDelivery = Effect.fn('Buffer.recordDelivery')(function* (
+        postId: string,
+        channelId: string,
+        service: string,
+        started: number,
+        { result, externalLink, pendingId }: Delivery,
+      ) {
+        let now = yield* Clock.currentTimeMillis
+        yield* sql`update buffer_shares set result = ${result},
+                  external_link = ${socialLink(service, externalLink)}, pending_id = ${pendingId}, checked_at = ${now}
+                  where post_id = ${postId} and channel_id = ${channelId} and started_at = ${started}`.pipe(
+          Effect.orDie,
+        )
+      })
+
       // The post has committed. Record the selected destinations before redirecting so even
       // a fast browser sees them. The application scope owns all network work.
       let share = Effect.fn('Buffer.share')(function* (
@@ -158,31 +190,24 @@ export class BufferIntegration extends Context.Service<
             targets,
             ({ channel, reason: problem }) =>
               Effect.gen(function* () {
-                let { result, externalLink } = problem
-                  ? { result: 'Skipped. ' + problem, externalLink: null }
+                let delivery = problem
+                  ? completed('Skipped. ' + problem)
                   : yield* Cache.get(uploads, channel.organizationId).pipe(
                       Effect.flatMap(({ api, ids }) =>
                         api.publish(shareInput(channel, record, siteUrl, ids)),
                       ),
                       Effect.catchTag('BufferFailure', (error) =>
-                        Effect.succeed({
-                          result:
+                        Effect.succeed(
+                          completed(
                             (error.uncertain ? 'Delivery unknown. ' : 'Failed. ') + error.message,
-                          externalLink: null,
-                        }),
+                          ),
+                        ),
                       ),
                       Effect.catchCause(() =>
-                        Effect.succeed({
-                          result: 'Delivery unknown. Check Buffer.',
-                          externalLink: null,
-                        }),
+                        Effect.succeed(completed('Delivery unknown. Check Buffer.')),
                       ),
                     )
-                yield* sql`update buffer_shares set result = ${result},
-                  external_link = ${socialLink(channel.service, externalLink)}
-                  where post_id = ${record.id} and channel_id = ${channel.id} and started_at = ${started_at}`.pipe(
-                  Effect.orDie,
-                )
+                yield* recordDelivery(record.id, channel.id, channel.service, started_at, delivery)
               }),
             { concurrency: 4, discard: true },
           )
@@ -193,18 +218,58 @@ export class BufferIntegration extends Context.Service<
         )
       })
 
+      // Only poll while someone is looking. Concurrent visitors share one read and the
+      // saved ID survives transient errors and restarts. Never repeat createPost.
+      let checking = new Set<string>()
+      let check = Effect.fn('Buffer.check')(function* (
+        postId: string,
+        row: ReceiptRow,
+        id: string,
+        now: number,
+      ) {
+        let claimed = yield* sql`update buffer_shares set checked_at = ${now}
+           where post_id = ${postId} and channel_id = ${row.channel_id} and pending_id = ${id}
+             and checked_at = ${row.checked_at} returning channel_id`.pipe(Effect.orDie)
+        if (!claimed.length) return
+        let saved = (yield* site.saved).buffer
+        if (!saved?.channels.some((channel) => channel.id === row.channel_id)) return
+        let api = bufferApi(client, yield* open(saved))
+        let delivery = yield* api.delivery(id)
+        yield* recordDelivery(postId, row.channel_id, row.service, row.started_at, delivery)
+      })
+
       let receipts = Effect.fn('Buffer.receipts')(function* (postId: string) {
-        let rows = yield* sql<
-          ShareReceipt & { started_at: number }
-        >`select service, name, result, started_at, external_link
+        let rows =
+          yield* sql<ReceiptRow>`select service, name, result, started_at, external_link, channel_id, pending_id, checked_at
           from buffer_shares where post_id = ${postId} order by rowid`.pipe(Effect.orDie)
-        // A server restart can interrupt delivery. An ambiguous mutation must not be replayed.
         let now = yield* Clock.currentTimeMillis
-        return rows.map((row) =>
-          !row.result && now - row.started_at > 10 * 60 * 1000
-            ? { ...row, result: 'Delivery unknown. Check Buffer.' }
-            : row,
-        )
+        let results: ShareReceipt[] = []
+        for (let row of rows) {
+          let age = now - row.started_at
+          let id = row.pending_id
+          let checked = row.checked_at ?? row.started_at
+          let due = now - checked >= checkInterval(checked - row.started_at)
+          if (id && due && !checking.has(id)) {
+            checking.add(id)
+            yield* Effect.forkIn(
+              check(postId, row, id, now).pipe(
+                Effect.catchTag('BufferFailure', () => Effect.void),
+                Effect.ensuring(Effect.sync(() => checking.delete(id))),
+              ),
+              scope,
+            )
+          }
+          let pending =
+            (!row.result || !!id) && (age < 600_000 || (!!id && (due || checking.has(id))))
+          results.push({
+            service: row.service,
+            name: row.name,
+            external_link: row.external_link,
+            pending,
+            result: row.result ?? (pending ? null : 'Delivery unknown. Check Buffer.'),
+          })
+        }
+        return results
       })
       return BufferIntegration.of({ configure, share, receipts, readable, destinations })
     }),

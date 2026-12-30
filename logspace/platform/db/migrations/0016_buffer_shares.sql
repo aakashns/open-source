@@ -7,5 +7,8 @@ create table buffer_shares (
   started_at integer not null,
   result text,
   external_link text,
+  -- Keep the ID only while a read-only status check could resolve the delivery.
+  pending_id text,
+  checked_at integer,
   primary key (post_id, channel_id)
 );

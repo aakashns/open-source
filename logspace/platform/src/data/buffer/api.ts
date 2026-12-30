@@ -54,6 +54,16 @@ const created = Schema.Struct({
   ]),
 })
 
+export interface Delivery {
+  result: string
+  externalLink: string | null
+  pendingId: string | null
+}
+
+export function completed(result: string): Delivery {
+  return { result, externalLink: null, pendingId: null }
+}
+
 export function bufferApi(client: HttpClient.HttpClient, key: string) {
   const request = <A>(query: string, variables: object, schema: Schema.Decoder<A>) =>
     Effect.gen(function* () {
@@ -174,6 +184,32 @@ export function bufferApi(client: HttpClient.HttpClient, key: string) {
     return items.map((item) => item.id)
   })
 
+  let reason = (message: string) => message.replaceAll(key, '[redacted]').slice(0, 300)
+
+  function outcome(current: typeof post.Type): Delivery {
+    switch (current.status) {
+      case 'sent':
+        return {
+          result: 'Published',
+          externalLink: current.externalLink?.includes(key) ? null : current.externalLink,
+          pendingId: current.externalLink ? null : current.id,
+        }
+      case 'error':
+        return completed(
+          'Failed. ' + reason(current.error?.message || 'Publishing failed. Check Buffer.'),
+        )
+      case 'draft':
+      case 'needs_approval':
+        return completed('Failed. Needs approval in Buffer.')
+      default:
+        return {
+          result: 'Accepted by Buffer. Check Buffer for delivery.',
+          externalLink: null,
+          pendingId: current.id,
+        }
+    }
+  }
+
   // A shareNow mutation may return before the network has accepted the post. Only retry
   // the read, never the mutation, even if the connection breaks.
   const publish = Effect.fn('Buffer.publish')(function* (input: ReturnType<typeof shareInput>) {
@@ -188,44 +224,24 @@ export function bufferApi(client: HttpClient.HttpClient, key: string) {
       { input },
       created,
     )
-    let reason = (message: string) => message.replaceAll(key, '[redacted]').slice(0, 300)
     if ('message' in createPost) {
       if (createPost.__typename === 'UnauthorizedError') return yield* failure(denied)
       return yield* failure(reason(createPost.message))
     }
-    let current = createPost.post
-    for (let delay of [2, 8, 20]) {
-      if (
-        current.status !== 'sending' &&
-        current.status !== 'scheduled' &&
-        !(current.status === 'sent' && !current.externalLink)
-      )
-        break
-      yield* Effect.sleep(`${delay} seconds`)
-      let next = yield* request(
-        `query Delivery($id: PostId!) {
+    return outcome(createPost.post)
+  })
+
+  const delivery = Effect.fn('Buffer.delivery')(function* (id: string) {
+    let response = yield* request(
+      `query Delivery($id: PostId!) {
         post(input: {id: $id}) { id status externalLink error { message } }
       }`,
-        { id: current.id },
-        Schema.Struct({ post }),
-      ).pipe(Effect.option)
-      if (next._tag === 'None') break
-      current = next.value.post
-    }
-    switch (current.status) {
-      case 'sent':
-        return {
-          result: 'Published',
-          externalLink: current.externalLink?.includes(key) ? null : current.externalLink,
-        }
-      case 'error':
-        return yield* failure(reason(current.error?.message || 'Publishing failed. Check Buffer.'))
-      case 'draft':
-      case 'needs_approval':
-        return yield* failure('Needs approval in Buffer.')
-      default:
-        return { result: 'Accepted by Buffer. Check Buffer for delivery.', externalLink: null }
-    }
+      { id },
+      Schema.Struct({ post }),
+    )
+    if (response.post.id !== id) return yield* failure('Unexpected post ID.')
+    return outcome(response.post)
   })
-  return { discover, prepare, publish }
+
+  return { discover, prepare, publish, delivery }
 }

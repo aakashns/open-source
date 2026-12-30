@@ -15,13 +15,13 @@ import { fileResponse, IMMUTABLE, notFound, needsWebpFallback } from '../../lib/
 import { POST_PAGE_STYLES, PostNotFound, PostPage, SocialLinks } from './page.tsx'
 
 // Only confirmed destination URLs leave the admin. Pending posts refresh this fragment
-// until the background task finishes, without making further requests to Buffer.
+// while LogSpace checks delivery in the background.
 const socialLinks = Effect.fn('socialLinks')(function* (id: string) {
   let rows = yield* (yield* BufferIntegration).receipts(id)
   let links = rows.flatMap(({ service, external_link }) =>
     external_link ? [{ service, href: external_link }] : [],
   )
-  return <SocialLinks id={id} links={links} pending={rows.some((row) => row.result === null)} />
+  return <SocialLinks id={id} links={links} pending={rows.some((row) => row.pending)} />
 })
 
 const refreshLinks = Effect.gen(function* () {
