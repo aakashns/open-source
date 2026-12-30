@@ -212,8 +212,8 @@ const checkIntegrations = Effect.gen(function* () {
                 error._tag === 'TimeoutError' ? 'Substack check timed out.' : error.message,
             }),
             Effect.map((error) => ({
-              name: substack.subdomain,
-              id: String(substack.publicationId),
+              name: substack.subdomain ?? '',
+              id: substack.publicationId?.toString() ?? '',
               error,
             })),
           )

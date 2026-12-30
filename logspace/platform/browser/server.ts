@@ -51,7 +51,10 @@ const network = Layer.succeed(
         if (held.has('/expired')) return new Response('', { status: 401 })
         return Response.json(profile)
       }
-      if (url.hostname === 'fieldletters.substack.com') {
+      if (
+        url.hostname === 'fieldletters.substack.com' ||
+        url.hostname === 'trailnotes.substack.com'
+      ) {
         return Response.json(
           url.pathname.endsWith('/publish')
             ? { slug: 'a-quiet-morning', is_published: true }

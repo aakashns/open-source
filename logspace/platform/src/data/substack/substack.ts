@@ -10,7 +10,7 @@ import { Secrets } from '../../lib/secrets.ts'
 import { urls } from '../../lib/urls.ts'
 import type { PostRecord } from '../posts/post.ts'
 import { SiteConfigQueries } from '../site/queries.ts'
-import { SubstackSettings } from '../site/site.ts'
+import { SubstackPublication, type SubstackSettings } from '../site/site.ts'
 import { article } from './article.ts'
 
 export class SubstackFailure extends Schema.TaggedError<SubstackFailure>()('SubstackFailure', {
@@ -26,7 +26,7 @@ const profile = Schema.Struct({
     Schema.Struct({
       role: Schema.String,
       is_primary: Schema.optionalKey(Schema.Boolean),
-      publication: Schema.Struct({ id: Schema.Int, subdomain: SubstackSettings.fields.subdomain }),
+      publication: SubstackPublication,
     }),
   ),
 })
@@ -47,7 +47,13 @@ type Article = Extract<PostRecord, { type: 'markdown' }>
 export class Substack extends Context.Service<
   Substack,
   {
-    readonly configure: (cookie: string) => Effect.Effect<SubstackSettings, SubstackFailure>
+    readonly publications: (
+      saved: SubstackSettings,
+    ) => Effect.Effect<readonly SubstackPublication[], SubstackFailure>
+    readonly configure: (
+      cookie: string,
+      publicationId?: string,
+    ) => Effect.Effect<SubstackSettings, SubstackFailure>
     readonly check: (saved: SubstackSettings) => Effect.Effect<void, SubstackFailure>
     readonly share: (record: Article, publication: string) => Effect.Effect<void>
   }
@@ -102,38 +108,56 @@ export class Substack extends Context.Service<
 
       const identify = Effect.fn('Substack.identify')(function* (cookie: string) {
         let user = yield* request(cookie, 'https://substack.com', 'user/profile/self', profile)
-        let admins = user.publicationUsers.filter((entry) => entry.role === 'admin')
+        let publications = user.publicationUsers
+          .filter((entry) => entry.role === 'admin')
+          .map((entry) => entry.publication)
+        if (!publications.length) return yield* fail('No Substack publications with admin access')
         let primary =
           user.primaryPublication?.id ??
           user.publicationUsers.find((entry) => entry.is_primary)?.publication.id
-        let selected =
-          primary === undefined && admins.length === 1
-            ? admins[0]
-            : admins.find((entry) => entry.publication.id === primary)
-        if (!selected) return yield* fail('No primary Substack publication with admin access.')
-        return {
-          authorId: user.id,
-          publicationId: selected.publication.id,
-          subdomain: selected.publication.subdomain,
-        }
-      })
-      const configure = Effect.fn('Substack.configure')(function* (cookie: string) {
-        cookie = cookie.replace(/^(substack|connect)\.sid=/, '')
-        if (!/^[!-~]+$/.test(cookie) || /[;,"\\]/.test(cookie))
-          return yield* fail('Enter just the Substack session cookie value.')
-        let account = yield* identify(cookie)
-        return { ...account, session: yield* secrets.seal(cookie, purpose) }
+        return { authorId: user.id, publications, primary }
       })
       const open = (saved: SubstackSettings) =>
         secrets.open(saved.session, purpose).pipe(Effect.mapError(() => fail(expired)))
+
+      const configure = Effect.fn('Substack.configure')(function* (
+        cookie: string,
+        publicationId?: string,
+      ) {
+        let saved = (yield* site.saved).substack
+        if (!cookie && saved && publicationId) cookie = yield* open(saved)
+        cookie = cookie.replace(/^(substack|connect)\.sid=/, '')
+        if (!/^[!-~]+$/.test(cookie) || /[;,"\\]/.test(cookie))
+          return yield* fail('Enter just the Substack session cookie value.')
+        let { authorId, publications, primary } = yield* identify(cookie)
+        if (saved && authorId !== saved.authorId)
+          return yield* fail('Disconnect Substack before switching accounts.')
+        // A cookie refresh or change of primary must never redirect an existing audience.
+        let requested = publicationId ?? saved?.publicationId?.toString()
+        let selected =
+          requested !== undefined
+            ? publications.find((p) => String(p.id) === requested)
+            : publications.length === 1
+              ? publications[0]
+              : publications.find((p) => p.id === primary)
+        if (requested !== undefined && !selected)
+          return yield* fail('Choose a publication you administer.')
+        return {
+          authorId,
+          session: yield* secrets.seal(cookie, purpose),
+          publicationId: selected?.id ?? null,
+          subdomain: selected?.subdomain ?? null,
+        }
+      })
+      const publications = Effect.fn('Substack.publications')(function* (saved: SubstackSettings) {
+        let account = yield* identify(yield* open(saved))
+        if (account.authorId !== saved.authorId) return yield* fail(expired)
+        return account.publications
+      })
       const check = Effect.fn('Substack.check')(function* (saved: SubstackSettings) {
-        let current = yield* identify(yield* open(saved))
-        if (
-          current.authorId !== saved.authorId ||
-          current.publicationId !== saved.publicationId ||
-          current.subdomain !== saved.subdomain
-        )
-          return yield* fail('Substack publication changed. Reconnect.')
+        let available = yield* publications(saved)
+        if (!available.some((p) => p.id === saved.publicationId && p.subdomain === saved.subdomain))
+          return yield* fail('Choose a Substack publication')
       })
 
       const readImage = Effect.fn('Substack.readImage')(
@@ -221,7 +245,13 @@ export class Substack extends Context.Service<
 
       const share = Effect.fn('Substack.share')(function* (record: Article, publication: string) {
         let { substack, siteUrl } = yield* site.saved
-        if (!substack || !siteUrl || publication !== String(substack.publicationId)) return
+        if (
+          !substack?.subdomain ||
+          substack.publicationId === null ||
+          !siteUrl ||
+          publication !== String(substack.publicationId)
+        )
+          return
         let started = yield* Clock.currentTimeMillis
         // Use the same receipts and public links as Buffer, without a Buffer polling ID.
         yield* sql`insert into buffer_shares (post_id, channel_id, service, name, started_at)
@@ -247,7 +277,7 @@ export class Substack extends Context.Service<
           scope,
         )
       })
-      return Substack.of({ configure, check, share })
+      return Substack.of({ publications, configure, check, share })
     }),
   )
 }

@@ -9,6 +9,7 @@ import { SiteConfigCommands } from '../../../data/site/commands.ts'
 import { Email } from '../../../data/site/email.ts'
 import { SiteConfigQueries } from '../../../data/site/queries.ts'
 import type { EmailForm } from '../../../data/site/site.ts'
+import { Substack } from '../../../data/substack/substack.ts'
 import { Turnstile } from '../../../data/site/turnstile.ts'
 import { formText, SMALL_FORM_LIMIT, readForm } from '../../../lib/http/forms.ts'
 import { redirect } from '../../../lib/http/responses.ts'
@@ -47,13 +48,26 @@ const integrationsPage = (
       ? !(yield* (yield* BufferIntegration).readable(site.buffer))
       : false
     let manage = (yield* requestUrl).searchParams.get('manage')
+    let choices = site.substack
+      ? yield* (yield* Substack).publications(site.substack).pipe(
+          Effect.timeout('2500 millis'),
+          Effect.match({
+            onSuccess: (publications) => ({ publications }),
+            onFailure: (error) => ({
+              error: error._tag === 'TimeoutError' ? 'Substack check timed out' : error.message,
+            }),
+          }),
+        )
+      : {}
     let emailStatus = yield* (yield* Email).status(site.email)
     return yield* adminPage(
       'Integrations',
       <IntegrationsPage
         turnstile={{ ...sections.turnstile, status: turnstileStatus }}
         substack={{
+          ...choices,
           ...sections.substack,
+          publicationId: site.substack?.publicationId,
           subdomain: site.substack?.subdomain,
           manage: manage === 'substack',
         }}
@@ -76,6 +90,7 @@ const integrationsPage = (
 
 // What was done is shown once, on the page it leads back to.
 const FLASHES = {
+  publicationSaved: { substack: { notice: 'Publication saved.' } },
   substackSaved: {
     substack: {
       notice: 'Substack connected.',
@@ -250,9 +265,13 @@ function testStatus(result: EmailTest): number {
 
 const connectSubstack = adminOnly((session) =>
   Effect.gen(function* () {
-    let cookie = formText(yield* readForm(FORM_LIMIT), 'cookie')
-    return yield* (yield* SiteConfigCommands).saveSubstack(cookie).pipe(
-      Effect.flatMap(() => doneRedirect(session, 'substackSaved')),
+    let form = yield* readForm(FORM_LIMIT)
+    let cookie = formText(form, 'cookie')
+    let publicationId = form.has('publicationId') ? formText(form, 'publicationId') : undefined
+    return yield* (yield* SiteConfigCommands).saveSubstack(cookie, publicationId).pipe(
+      Effect.flatMap(() =>
+        doneRedirect(session, publicationId ? 'publicationSaved' : 'substackSaved'),
+      ),
       Effect.catchTag('SubstackFailure', (error) =>
         integrationsPage({ substack: { error: error.message } }, 400),
       ),

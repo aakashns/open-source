@@ -44,7 +44,9 @@ LogSpace encrypts the saved key with your session secret. **Disconnect** removes
 
 ### Publish Markdown articles to Substack
 
-In **Admin → Integrations → Substack**, enter just the value of your `substack.sid` or `connect.sid` browser cookie. LogSpace looks up the account’s primary publication and shows its subdomain. You need admin access. This unofficial integration uses your signed-in session and can break if Substack changes its editor. Treat the cookie like a password. LogSpace encrypts it with your session secret. **Disconnect** removes the saved copy.
+In **Admin → Integrations → Substack**, enter just the value of your `substack.sid` or `connect.sid` browser cookie. LogSpace selects your only publication automatically. If you administer several, choose one under **Publication** and click **Save**. Your primary publication is the default when available. You can change this later without re-entering the cookie. Each LogSpace site publishes to one Substack publication.
+
+This unofficial integration uses your signed-in session and can break if Substack changes its editor. Treat the cookie like a password. LogSpace encrypts it with your session secret. **Disconnect** removes the saved copy.
 
 In **New Post**, switch to **Markdown**. With **Substack** checked, **Post** publishes the full article and requests email and app inbox delivery to **all Substack subscribers**. Anyone also subscribed to LogSpace can receive both emails. The first heading becomes the title. LogSpace uploads inline images to Substack (up to 10 MB each) and converts tables to text rows.
 

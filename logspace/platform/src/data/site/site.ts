@@ -113,11 +113,18 @@ export const BufferSettings = Schema.Struct({
 export type BufferSettings = typeof BufferSettings.Type
 export const BUFFER_SECRET_PURPOSE = 'buffer.apiKey'
 
+export const SubstackPublication = Schema.Struct({
+  id: Schema.Int,
+  subdomain: Schema.String.check(Schema.isPattern(/^[a-z0-9][a-z0-9-]{0,62}$/)),
+})
+export type SubstackPublication = typeof SubstackPublication.Type
+
 export const SubstackSettings = Schema.Struct({
   session: SealedSecret,
   authorId: Schema.Int,
-  publicationId: Schema.Int,
-  subdomain: Schema.String.check(Schema.isPattern(/^[a-z0-9][a-z0-9-]{0,62}$/)),
+  // When several publications have no primary, wait for an explicit selection.
+  publicationId: Schema.NullOr(Schema.Int),
+  subdomain: Schema.NullOr(SubstackPublication.fields.subdomain),
 })
 export type SubstackSettings = typeof SubstackSettings.Type
 

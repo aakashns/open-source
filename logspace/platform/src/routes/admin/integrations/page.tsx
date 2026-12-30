@@ -22,6 +22,7 @@ import { unavailable } from '../../../data/buffer/post.ts'
 import type { EmailFailure, EmailStatus } from '../../../data/site/email.ts'
 import {
   type BufferChannel,
+  type SubstackPublication,
   EMAILS_PER_HOUR,
   type EmailForm,
   type EmailIssue,
@@ -731,20 +732,34 @@ function BufferSection({ manage, channels, notice, error, unreadable }: BufferSe
 }
 
 export interface SubstackSectionProps {
-  subdomain?: string | undefined
+  subdomain?: string | null | undefined
+  publicationId?: number | null | undefined
+  publications?: readonly SubstackPublication[]
   manage?: boolean
   notice?: string
   error?: string
 }
 
-function SubstackSection({ subdomain, manage, notice, error }: SubstackSectionProps): Html {
+function SubstackSection({
+  subdomain,
+  publicationId,
+  publications,
+  manage,
+  notice,
+  error,
+}: SubstackSectionProps): Html {
+  let connected = publicationId !== undefined
+  let selected = publications?.some((p) => p.id === publicationId && p.subdomain === subdomain)
+  let choose = publications && (publications.length > 1 || !selected)
   return (
     <Integration
       id="substack"
       title="Substack"
       open={!!manage || !!notice || !!error}
       badge={
-        <Badge variant={subdomain ? 'default' : 'secondary'}>{subdomain ?? 'Not connected'}</Badge>
+        <Badge variant={connected ? 'default' : 'secondary'}>
+          {connected ? (subdomain ?? 'Choose publication') : 'Not connected'}
+        </Badge>
       }
     >
       <p class="muted">
@@ -763,19 +778,48 @@ function SubstackSection({ subdomain, manage, notice, error }: SubstackSectionPr
       ) : null}
       <form method="post" action={urls.admin.saveSubstack()}>
         <FieldGroup>
+          {choose && publications ? (
+            <LabelledField label="Publication" for="substack-publication">
+              <NativeSelect id="substack-publication" name="publicationId" required>
+                {!selected ? (
+                  <option value="" selected disabled>
+                    Choose a publication
+                  </option>
+                ) : null}
+                {publications.map((p) => (
+                  <option value={String(p.id)} selected={selected && p.id === publicationId}>
+                    {p.subdomain}
+                  </option>
+                ))}
+              </NativeSelect>
+            </LabelledField>
+          ) : null}
           <LabelledField label="Substack session cookie" for="substack-cookie">
             <Input
               id="substack-cookie"
               type="password"
               name="cookie"
               autocomplete="off"
-              placeholder={subdomain ? 'Enter a new session cookie' : undefined}
+              placeholder={
+                choose
+                  ? 'Leave blank to keep the saved cookie'
+                  : connected
+                    ? 'Enter a new session cookie'
+                    : undefined
+              }
             />
           </LabelledField>
           <div class="actions buffer-actions">
-            <Button type="submit">{subdomain ? 'Replace cookie' : 'Connect'}</Button>
-            {subdomain ? (
-              <Button type="submit" formaction={urls.admin.removeSubstack()} variant="destructive">
+            <Button type="submit">
+              {choose ? 'Save' : connected ? 'Replace cookie' : 'Connect'}
+            </Button>
+            {connected ? (
+              <Button
+                type="submit"
+                formnovalidate
+                formaction={urls.admin.removeSubstack()}
+                variant="destructive"
+              >
                 Disconnect
               </Button>
             ) : null}

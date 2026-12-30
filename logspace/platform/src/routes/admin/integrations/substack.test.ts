@@ -15,6 +15,7 @@ let requests: {
   body: { draft_body?: string; send?: boolean } | null
   redirect?: RequestRedirect | undefined
 }[] = []
+let account = structuredClone(profile)
 let expired = false
 let uncertain = false
 const app = makeTestApp(
@@ -34,7 +35,7 @@ const app = makeTestApp(
           return new Response('photo', { headers: { 'content-type': 'image/jpeg' } })
         switch (url.pathname) {
           case '/api/v1/user/profile/self':
-            return Response.json(profile)
+            return Response.json(account)
           case '/api/v1/image':
             return Response.json({
               url: 'https://substackcdn.com/asset.jpg',
@@ -72,6 +73,7 @@ const delivered = () =>
 beforeEach(async () => {
   await app.seedDatabase()
   requests = []
+  account = structuredClone(profile)
   expired = false
   uncertain = false
 })
@@ -196,4 +198,70 @@ it('keeps the local post and never repeats a publish request after losing its re
   expect(html).toContain('Hello')
   expect(html).not.toContain('Delivery unknown')
   expect(html).not.toContain(cookie)
+})
+
+const choose = (publicationId: string) => post(integration, new URLSearchParams({ publicationId }))
+const settingsPage = async () => (await app.adminFetch('/admin/integrations')).text()
+
+it('saves just one admin publication and preserves that choice across cookie and primary changes', async () => {
+  await connect()
+  let html = await settingsPage()
+  expect(html).toContain('name="publicationId"')
+  expect(html).not.toContain('guestblog')
+  expect(html).not.toContain(cookie)
+  expect((await choose('14')).status).toBe(303)
+  let settings = await saved()
+  expect(settings).toMatchObject({ publicationId: 14, subdomain: 'trailnotes' })
+  for (let invalid of ['31', '22', '', '14.evil.test']) {
+    expect((await choose(invalid)).status).toBe(400)
+    expect(await saved()).toEqual(settings)
+  }
+  expect((await post(integration, new URLSearchParams({ cookie: 'fresh-session' }))).status).toBe(
+    303,
+  )
+  expect(await saved()).toMatchObject({ publicationId: 14 })
+  account.primaryPublication.id = 31
+  let composer = await (await app.adminFetch(path + '/new')).text()
+  expect(composer).toContain('trailnotes')
+  expect(composer).not.toContain('manage=substack')
+  expect(composer).not.toContain('fieldletters')
+  requests = []
+  await post(
+    path,
+    new URLSearchParams({ post_id: id, markdown: 'Title\n\nArticle', substack: '14' }),
+  )
+  expect((await delivered()).external_link).toBe('https://trailnotes.substack.com/p/my-article')
+  expect(requests.map((r) => r.url)).toEqual([
+    'https://trailnotes.substack.com/api/v1/drafts',
+    'https://trailnotes.substack.com/api/v1/drafts/42/publish',
+  ])
+  expect(requests[0]?.cookie).toContain('fresh-session')
+})
+
+it('auto-selects a sole admin publication and asks for a choice when no eligible primary exists', async () => {
+  account.primaryPublication.id = 31
+  await connect()
+  expect((await saved())?.publicationId).toBeNull()
+  expect(await settingsPage()).toContain('Choose a publication')
+  expect(await (await app.adminFetch(path + '/new')).text()).toContain(
+    'Choose a Substack publication',
+  )
+  await post(integration + '/remove', new URLSearchParams())
+  account.publicationUsers = account.publicationUsers.filter((p) => p.publication.id !== 21)
+  await connect()
+  expect(await saved()).toMatchObject({ publicationId: 14, subdomain: 'trailnotes' })
+  expect(await settingsPage()).not.toContain('name="publicationId"')
+})
+
+it('disables a lost publication without switching to another audience', async () => {
+  await connect()
+  await choose('14')
+  account.publicationUsers = account.publicationUsers.filter((p) => p.publication.id !== 14)
+  let composer = await (await app.adminFetch(path + '/new')).text()
+  expect(composer).toMatch(/name="substack" value="14" disabled/)
+  expect(composer).toContain('manage=substack')
+  expect((await choose('14')).status).toBe(400)
+  expect((await saved())?.publicationId).toBe(14)
+  expect((await choose('21')).status).toBe(303)
+  expect((await saved())?.publicationId).toBe(21)
 })

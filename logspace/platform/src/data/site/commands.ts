@@ -116,7 +116,10 @@ export class SiteConfigCommands extends Context.Service<
       enabled: boolean,
     ) => Effect.Effect<void, TurnstileKeysRejected>
     // Validate a new key or refresh the channels for the saved one.
-    readonly saveSubstack: (cookie: string) => Effect.Effect<void, SubstackFailure>
+    readonly saveSubstack: (
+      cookie: string,
+      publicationId?: string,
+    ) => Effect.Effect<void, SubstackFailure>
     readonly saveBuffer: (key?: string) => Effect.Effect<void, BufferFailure>
     // Saves how the site sends email, sealing its secret access key or API key. One left empty
     // keeps the saved one.
@@ -342,10 +345,10 @@ export class SiteConfigCommands extends Context.Service<
         update: (...args) => mutations.withPermit(Effect.uninterruptible(update(...args))),
         saveTurnstile: (keys, enabled) =>
           mutations.withPermit(Effect.uninterruptible(saveTurnstile(keys, enabled))),
-        saveSubstack: (cookie) =>
+        saveSubstack: (cookie, publicationId) =>
           mutations.withPermit(
             substack
-              .configure(cookie)
+              .configure(cookie, publicationId)
               .pipe(Effect.flatMap((settings) => write(['substack'], { substack: settings }))),
           ),
         saveBuffer: (key) =>
