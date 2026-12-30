@@ -119,13 +119,30 @@ it('reserves a platform across accounts and concurrent submissions without editi
   let one = capture(html, /value="([^"]+)">@mira</)
   let two = capture(html, /value="([^"]+)">@other</)
   let original = await record()
+  // Hold the second account's check until the first account owns the reservation.
+  let checking = Promise.withResolvers<void>()
+  let finishCheck = Promise.withResolvers<void>()
+  check = () => {
+    checking.resolve()
+    return finishCheck.promise
+  }
+  let second = post(twitter, { account: two })
+  await checking.promise
+  check = undefined
   let release = Promise.withResolvers<Response>()
   publish = () => release.promise
   try {
-    await Promise.all([post(twitter, { account: one }), post(twitter, { account: two })])
+    let first = await (await post(twitter, { account: one })).text()
+    expect(first).toContain('Posting…')
+    finishCheck.resolve()
+    let stale = await (await second).text()
+    expect(stale).toContain('Reopen the menu')
+    expect(stale).not.toContain('Posting…')
+    expect(stale).not.toContain('Posted to Twitter')
     expect(await options()).toContain('Posting…')
     await post(twitter, { account: one })
   } finally {
+    finishCheck.resolve()
     release.resolve(data(success()))
   }
   expect((await result()).external_link).toBe('https://x.com/mira/status/123')
@@ -153,6 +170,25 @@ it('requires fresh confirmation after a rejection or an uncertain delivery', asy
   await post(twitter, { account: await account() })
   expect((await result()).result).toBe('Published')
   expect(sent).toHaveLength(3)
+})
+
+it('keeps the prior publication warning after a linkless success and a failed repost', async () => {
+  publish = async () => {
+    let response = success()
+    response.createPost.post.externalLink = null
+    return data(response)
+  }
+  await post(twitter, { account: await account() })
+  let first = await result()
+  expect(first.result).toBe('Published')
+  expect(first.external_link).toBeNull()
+  expect(await options()).toContain('already posted to Twitter')
+  publish = async () => new Response('', { status: 429 })
+  await post(twitter, { account: await account() })
+  expect((await result()).result).toContain('rate limit')
+  expect(await options()).toContain('already posted to Twitter')
+  let stale = await (await app.adminFetch(twitter + '?attempt=' + first.started_at)).text()
+  expect(stale).not.toContain('rate limit')
 })
 
 it('preserves the original URL through failed and pending reposts and switches to the new URL on success', async () => {

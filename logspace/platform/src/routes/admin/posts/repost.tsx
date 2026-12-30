@@ -4,7 +4,7 @@ import { HttpRouter } from 'effect/http'
 import { BufferIntegration } from '../../../data/buffer/buffer.ts'
 import { Platform, platformHistory, repost, repostOptions } from '../../../data/posts/repost.ts'
 import { readForm } from '../../../lib/http/forms.ts'
-import { param } from '../../../lib/http/pages.ts'
+import { param, requestUrl } from '../../../lib/http/pages.ts'
 import { notFound, patch } from '../../../lib/http/responses.ts'
 import { RepostDialogs, RepostItems, RepostResult } from '../../post/actions.tsx'
 import { SocialLinks } from '../../post/page.tsx'
@@ -32,15 +32,20 @@ const delivery = (submit: boolean) =>
       let service = yield* param('service')
       if (!Schema.is(Platform)(service)) return notFound()
       let error: string | undefined
+      let attempt: string | null
       if (submit) {
         let account = (yield* readForm(4096)).get('account')
         if (typeof account !== 'string') return notFound()
-        error = yield* repost(id, service, account).pipe(
-          Effect.match({ onSuccess: () => undefined, onFailure: (failure) => failure.message }),
-        )
-      }
+        let result = yield* Effect.result(repost(id, service, account))
+        if (result._tag === 'Failure') {
+          error = result.failure.message
+          attempt = null
+        } else attempt = String(result.success)
+      } else attempt = (yield* requestUrl).searchParams.get('attempt')
       let rows = yield* (yield* BufferIntegration).receipts(id)
-      let [receipt] = platformHistory(rows, service)
+      // Another tab may have started a new delivery since our last poll.
+      let receipt = platformHistory(rows, service).find((row) => String(row.started_at) === attempt)
+      if (!receipt) error ??= 'This delivery is no longer available. Reopen the menu to check.'
       return patch(
         [
           'repost-' + service + '-body',

@@ -43,7 +43,9 @@ export const repostOptions = Effect.fn('repostOptions')(function* (id: string) {
     let previousLink = history
       .map((row) => row.external_link ?? row.previous_link)
       .find((link): link is string => !!link)
-    let published = !!previousLink || history.some((row) => row.result === 'Published')
+    let published =
+      !!previousLink ||
+      history.some((row) => row.result === 'Published' || row.previously_published === 1)
     let uncertain =
       !!receipt?.result?.startsWith('Delivery unknown') ||
       !!receipt?.result?.startsWith('Accepted by Buffer')
@@ -91,7 +93,7 @@ export const repost = Effect.fn('repost')(
     let account = choice?.accounts.find((item) => item.value === value)
     if (!options || !choice || !account)
       return yield* new RepostRejected({
-        message: choice?.reason ?? changed,
+        message: choice?.reason && choice.previous === null ? choice.reason : changed,
       })
     let { post, config } = options
     let confirmation = { config, previous: choice.previous }
@@ -121,7 +123,9 @@ export const repost = Effect.fn('repost')(
       !isDeepStrictEqual(yield* (yield* PostQueries).findRecord(id), post)
     )
       return yield* new RepostRejected({ message: changed })
-    yield* send
+    let started = yield* send
+    if (started === undefined) return yield* new RepostRejected({ message: changed })
+    return started
   },
   (effect) =>
     effect.pipe(

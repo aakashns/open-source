@@ -60,7 +60,7 @@ export class Substack extends Context.Service<
       record: Article,
       publication: string,
       confirmation?: RepostConfirmation,
-    ) => Effect.Effect<void>
+    ) => Effect.Effect<number | undefined>
   }
 >()('logspace/Substack') {
   static readonly layer = Layer.effect(
@@ -295,6 +295,7 @@ export class Substack extends Context.Service<
           ),
           scope,
         )
+        return reservation.started
       })
       return Substack.of({ publications, configure, check, share })
     }),

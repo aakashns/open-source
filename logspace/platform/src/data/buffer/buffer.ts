@@ -31,6 +31,7 @@ export interface ShareReceipt {
   external_link: string | null
   pending: boolean
   previous_link: string | null
+  previously_published: number
   started_at: number
 }
 
@@ -64,7 +65,7 @@ export class BufferIntegration extends Context.Service<
       record: PostRecord,
       selected: readonly string[],
       confirmation?: RepostConfirmation,
-    ) => Effect.Effect<void>
+    ) => Effect.Effect<number | undefined>
     readonly receipts: (postId: string) => Effect.Effect<readonly ShareReceipt[]>
   }
 >()('logspace/BufferIntegration') {
@@ -247,6 +248,7 @@ export class BufferIntegration extends Context.Service<
           send.pipe(Effect.catchCause(() => Effect.logWarning('Buffer delivery interrupted'))),
           scope,
         )
+        return reservation.started
       })
 
       // Only poll while someone is looking. Concurrent visitors share one read and the
@@ -271,7 +273,7 @@ export class BufferIntegration extends Context.Service<
 
       let receipts = Effect.fn('Buffer.receipts')(function* (postId: string) {
         let rows =
-          yield* sql<ReceiptRow>`select service, name, result, previous_link, started_at, external_link, channel_id, pending_id, checked_at
+          yield* sql<ReceiptRow>`select service, name, result, previous_link, previously_published, started_at, external_link, channel_id, pending_id, checked_at
           from buffer_shares where post_id = ${postId} order by rowid`.pipe(Effect.orDie)
         let now = yield* Clock.currentTimeMillis
         let results: ShareReceipt[] = []
@@ -298,6 +300,7 @@ export class BufferIntegration extends Context.Service<
             external_link: row.external_link,
             pending,
             previous_link: row.previous_link,
+            previously_published: row.previously_published,
             started_at: row.started_at,
             result:
               row.result ??

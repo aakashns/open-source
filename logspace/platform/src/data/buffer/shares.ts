@@ -41,6 +41,7 @@ export const reserveShares = Effect.fn('reserveShares')(function* (
     yield* sql`insert into buffer_shares ${sql.insert(rows)}
       on conflict(post_id, channel_id) do update set
         name=excluded.name, service=excluded.service, started_at=excluded.started_at,
+        previously_published=case when result='Published' then 1 else previously_published end,
         previous_link=coalesce(external_link, previous_link), external_link=null,
         result=excluded.result, pending_id=null, checked_at=null`
     return { started, ids: new Set(available.map((channel) => channel.id)) }

@@ -191,14 +191,14 @@ export function RepostResult({
 }): Html {
   let dialog = 'repost-' + service
   let link = receipt?.external_link
-  let pending = !error && receipt?.pending
+  const pending = !error && receipt?.pending
   let posted = link || receipt?.result === 'Published'
   return (
     <div
       id={dialog + '-body'}
       {...(pending
         ? {
-            'data-src': urls.admin.repost(id, service),
+            'data-src': urls.admin.repost(id, service) + '?attempt=' + receipt.started_at,
             'data-init__delay.1500ms': '@get(el.dataset.src)',
           }
         : {})}

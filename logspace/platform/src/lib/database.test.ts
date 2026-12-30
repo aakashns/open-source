@@ -173,7 +173,7 @@ describe('migrations', () => {
       {
         id: '0017',
         name: 'previous_share_link',
-        checksum: '37569fc3c1a782b145235b3a18da54df8401c367ac88adafe7e7dbe2805e2df9',
+        checksum: 'ea534de452cc65b22951802c032d95f9cac91b1dab3a34e9aaab08c55b6f594c',
         batch: 1,
       },
     ])
