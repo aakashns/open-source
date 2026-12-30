@@ -94,6 +94,7 @@ export const EMAIL_SECRET_PURPOSES = {
 } as const satisfies Record<EmailProvider, string>
 
 export const BufferChannel = Schema.Struct({
+  organizationId: Schema.NonEmptyString,
   id: Schema.NonEmptyString,
   name: Schema.String,
   service: Schema.NonEmptyString,

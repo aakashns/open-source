@@ -4,14 +4,14 @@ import { Effect, Schema } from 'effect'
 import { HttpClient, HttpClientRequest } from 'effect/http'
 
 import { BufferChannel } from '../site/site.ts'
-import type { shareInput } from './post.ts'
+import type { shareFiles, shareInput } from './post.ts'
 
 export class BufferFailure extends Schema.TaggedError<BufferFailure>()('BufferFailure', {
   message: Schema.String,
   uncertain: Schema.optionalKey(Schema.Boolean),
 }) {}
 
-const denied = 'Check your Buffer API key and its account and post permissions.'
+const denied = 'Check your Buffer API key and its account, post and asset permissions.'
 const limited = 'Buffer’s rate limit was reached. Try again later.'
 const failure = (message: string) => new BufferFailure({ message })
 const uncertain = (message: string) =>
@@ -34,6 +34,13 @@ const organizations = Schema.Struct({
   }),
 })
 const channels = Schema.Struct({ channels: Schema.Array(BufferChannel) })
+const asset = Schema.Struct({
+  id: Schema.NonEmptyString,
+  status: Schema.Literals(['ready', 'processing', 'failed']),
+})
+const assetList = Schema.Struct({
+  assets: Schema.Struct({ edges: Schema.Array(Schema.Struct({ node: asset })) }),
+})
 const post = Schema.Struct({
   id: Schema.NonEmptyString,
   status: Schema.String,
@@ -91,7 +98,7 @@ export function bufferApi(client: HttpClient.HttpClient, key: string) {
       let result = yield* request(
         `query Channels($id: OrganizationId!) {
         channels(input: {organizationId: $id}) {
-          id name service type isLocked isDisconnected
+          id organizationId name service type isLocked isDisconnected
           metadata { ... on TwitterMetadata { subscriptionType } }
         }
       }`,
@@ -101,6 +108,69 @@ export function bufferApi(client: HttpClient.HttpClient, key: string) {
       for (let channel of result.channels) found.set(channel.id, channel)
     }
     return [...found.values()]
+  })
+
+  // The URL inputs on createPost are deprecated. Buffer fetches the original file itself.
+  // https://developers.buffer.com/guides/hosting-media.html
+  const upload = (organizationId: string, file: ReturnType<typeof shareFiles>[number]) =>
+    Effect.gen(function* () {
+      let response = yield* client.execute(
+        HttpClientRequest.post('https://uploads.buffer.com/uploads/url').pipe(
+          HttpClientRequest.bearerToken(key),
+          HttpClientRequest.setHeader('Prefer', 'wait=30'),
+          HttpClientRequest.bodyJsonUnsafe({
+            url: file.url,
+            metadata: { filename: file.filename, organizationId },
+          }),
+        ),
+      )
+      if (response.status === 401 || response.status === 403) return yield* failure(denied)
+      if (response.status === 429) return yield* failure(limited)
+      if (response.status !== 200 && response.status !== 202)
+        return yield* failure(
+          `Buffer couldn’t import ${file.filename} (HTTP ${response.status}). Check the public file URL and format.`,
+        )
+      return yield* Schema.decodeUnknownEffect(asset)(yield* response.json)
+    }).pipe(
+      Effect.catchTags({
+        HttpClientError: () => Effect.fail(failure('Couldn’t reach Buffer’s upload service.')),
+        SchemaError: () =>
+          Effect.fail(failure('Unexpected response from Buffer’s upload service.')),
+      }),
+      Effect.timeoutOrElse({
+        duration: '40 seconds',
+        orElse: () => Effect.fail(failure('Media upload timed out.')),
+      }),
+    )
+
+  const prepare = Effect.fn('Buffer.prepare')(function* (
+    organizationId: string,
+    files: ReturnType<typeof shareFiles>,
+  ) {
+    let items = yield* Effect.forEach(files, (file) => upload(organizationId, file), {
+      concurrency: 4,
+    })
+    let pending = items.filter((item) => item.status !== 'ready')
+    for (let delay of [5, 10, 20, 40, 60]) {
+      if (!pending.length) break
+      if (pending.some((item) => item.status === 'failed'))
+        return yield* failure('Buffer couldn’t process the media.')
+      yield* Effect.sleep(`${delay} seconds`)
+      let ids = pending.map((item) => item.id)
+      let { assets } = yield* request(
+        `query Media($input: AssetsInput!) {
+        assets(input: $input) { edges { node { id status } } }
+      }`,
+        { input: { organizationId, ids } },
+        assetList,
+      )
+      let found = new Map(assets.edges.map(({ node }) => [node.id, node]))
+      if (ids.some((id) => !found.has(id)))
+        return yield* failure('Buffer couldn’t find an uploaded file.')
+      pending = [...found.values()].filter((item) => item.status !== 'ready')
+    }
+    if (pending.length) return yield* failure('Buffer couldn’t finish processing the media.')
+    return items.map((item) => item.id)
   })
 
   // A shareNow mutation may return before the network has accepted the post. Only retry
@@ -148,5 +218,5 @@ export function bufferApi(client: HttpClient.HttpClient, key: string) {
         return 'Accepted by Buffer. Check Buffer for delivery.'
     }
   })
-  return { discover, publish }
+  return { discover, prepare, publish }
 }

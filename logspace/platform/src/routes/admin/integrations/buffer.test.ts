@@ -13,6 +13,8 @@ const key = 'test-personal-buffer-credential'
 const integration = '/admin/integrations/buffer'
 const id = 'testpost01'
 const resultPath = '/admin/posts/' + id + '/buffer'
+let uploads: { url: string; metadata: { organizationId: string; filename: string } }[] = []
+let uploadStatus = 200
 let requests: {
   url: string
   auth: string | null
@@ -26,6 +28,19 @@ const app = makeTestApp(
     network: {
       resolve: async () => [],
       fetch: async (url, init) => {
+        if (url.hostname === 'uploads.buffer.com') {
+          if (
+            url.pathname !== '/uploads/url' ||
+            new Headers(init.headers).get('authorization') !== 'Bearer ' + key
+          )
+            return new Response('', { status: 401 })
+          let body = await new Response(init.body).json()
+          uploads.push(body)
+          return Response.json(
+            { id: 'id-' + body.metadata.filename, status: 'ready' },
+            { status: uploadStatus },
+          )
+        }
         let { query, variables } = await new Response(init.body).json()
         let request = {
           url: url.href,
@@ -64,6 +79,8 @@ const finalReceipts = () =>
 
 beforeEach(async () => {
   await app.seedDatabase()
+  uploads = []
+  uploadStatus = 200
   requests = []
   answer = ({ query }) =>
     query.includes('Organizations') ? data(organizations) : data({ channels: accounts })
@@ -189,7 +206,8 @@ it('sends public image URLs in order and never publishes to locked, personal or 
   answer = () => data(success())
   let body = new FormData()
   body.set('post_id', id)
-  for (let name of ['instagram-id', 'locked', 'personal']) body.append('buffer', name)
+  for (let name of ['instagram-id', 'substack-id', 'locked', 'personal'])
+    body.append('buffer', name)
   for (let name of ['a#1.jpg', 'b.jpg'])
     body.append(
       'image_uploads',
@@ -198,22 +216,33 @@ it('sends public image URLs in order and never publishes to locked, personal or 
   expect((await post('/admin/posts', body)).status).toBe(303)
   expect((await finalReceipts()).map((r) => r.result)).toEqual([
     'Published',
+    'Published',
     'Skipped. Requires a Business or Creator account',
     'Skipped. Locked in Buffer',
   ])
-  expect(requests.map((r) => r.variables.input)).toEqual([
+  expect(uploads).toEqual([
     {
-      mode: 'shareNow',
-      schedulingType: 'automatic',
-      channelId: 'instagram-id',
-      text: '',
-      assets: [
-        { image: { url: 'https://example.com/posts/testpost01/a%231.jpg' } },
-        { image: { url: 'https://example.com/posts/testpost01/b.jpg' } },
-      ],
-      metadata: { instagram: { type: 'post', shouldShareToFeed: true } },
+      url: 'https://example.com/posts/testpost01/a%231.jpg',
+      metadata: { organizationId: 'org', filename: 'a#1.jpg' },
+    },
+    {
+      url: 'https://example.com/posts/testpost01/b.jpg',
+      metadata: { organizationId: 'org', filename: 'b.jpg' },
     },
   ])
+  expect(requests).toHaveLength(2)
+  let assets = [{ image: { id: 'id-a#1.jpg' } }, { image: { id: 'id-b.jpg' } }]
+  expect(requests.map((r) => r.variables.input)).toContainEqual({
+    mode: 'shareNow',
+    schedulingType: 'automatic',
+    channelId: 'instagram-id',
+    text: '',
+    assets,
+    metadata: { instagram: { type: 'post', shouldShareToFeed: true } },
+  })
+  expect(
+    requests.every((r) => JSON.stringify(r.variables.input?.assets) === JSON.stringify(assets)),
+  ).toBe(true)
   expect((await app.fetch('/posts/testpost01/a%231.jpg')).status).toBe(200)
 })
 
@@ -261,5 +290,26 @@ it('keeps a post local when every channel is unchecked and rejects private site 
     )
     expect(choices.every((choice) => choice.reason?.includes('public site URL'))).toBe(true)
   }
+  expect(requests).toHaveLength(0)
+})
+
+it('never posts a caption alone when Buffer cannot fetch the attachment', async () => {
+  await connect()
+  requests = []
+  uploadStatus = 422
+  let body = new FormData()
+  body.set('post_id', id)
+  body.set('caption', 'With photo')
+  body.append('buffer', 'twitter-id')
+  body.append('buffer', 'substack-id')
+  body.append(
+    'image_uploads',
+    new File([Bun.file('test/content/posts/drdp3ei6fd/hike-1.jpg')], 'photo.jpg'),
+  )
+  expect((await post('/admin/posts', body)).status).toBe(303)
+  let rows = await finalReceipts()
+  expect(rows).toHaveLength(2)
+  expect(rows.every((row) => row.result?.includes('HTTP 422'))).toBe(true)
+  expect(uploads).toHaveLength(1)
   expect(requests).toHaveLength(0)
 })

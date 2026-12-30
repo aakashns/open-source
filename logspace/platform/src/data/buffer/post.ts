@@ -46,7 +46,9 @@ export function unavailable(
     if (!/\.(mp4|mov|m4v)$/i.test(post.video.file)) return 'Use an MP4 or MOV video'
   } else if (post.type === 'photos') {
     if (post.photos.length > target.photos) return `Up to ${target.photos} images`
-    if (post.photos.some(({ file }) => !/\.(jpe?g|png|webp|gif|heic|avif)$/i.test(file)))
+    if (
+      post.photos.some(({ file }) => !/\.(jpe?g|jfif|png|webp|gif|heic|heif|hif|avif)$/i.test(file))
+    )
       return 'Unsupported image format'
     if (
       channel.service === 'twitter' &&
@@ -89,14 +91,23 @@ export function shareText(channel: BufferChannel, post: PostRecord, url: string)
   return excerpt && length(excerpt + suffix) <= limit ? excerpt + suffix : url
 }
 
-export function shareInput(channel: BufferChannel, post: PostRecord, siteUrl: string) {
-  let fileUrl = (file: string) => siteUrl + urls.postFile(post.id, file)
-  let assets =
+export function shareFiles(post: PostRecord, siteUrl: string) {
+  let files =
     post.type === 'photos'
-      ? post.photos.map(({ file }) => ({ image: { url: fileUrl(file) } }))
+      ? post.photos.map((photo) => photo.file)
       : post.type === 'video'
-        ? [{ video: { url: fileUrl(post.video.file) } }]
+        ? [post.video.file]
         : []
+  return files.map((filename) => ({ filename, url: siteUrl + urls.postFile(post.id, filename) }))
+}
+
+export function shareInput(
+  channel: BufferChannel,
+  post: PostRecord,
+  siteUrl: string,
+  assetIds: readonly string[],
+) {
+  let assets = assetIds.map((id) => (post.type === 'video' ? { video: { id } } : { image: { id } }))
   return {
     channelId: channel.id,
     schedulingType: 'automatic',

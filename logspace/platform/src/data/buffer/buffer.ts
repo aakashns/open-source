@@ -1,5 +1,5 @@
 import { isIP } from 'node:net'
-import { Clock, Context, Effect, Layer } from 'effect'
+import { Cache, Clock, Context, Effect, Layer } from 'effect'
 import { HttpClient } from 'effect/http'
 import { SqlClient } from 'effect/sql'
 
@@ -16,7 +16,7 @@ import {
   unreadableSecretMessage,
 } from '../site/site.ts'
 import { bufferApi, BufferFailure } from './api.ts'
-import { shareInput, unavailable } from './post.ts'
+import { shareFiles, shareInput, unavailable } from './post.ts'
 
 export interface Destination {
   channel: BufferChannel
@@ -90,10 +90,18 @@ export class BufferIntegration extends Context.Service<
           let sizes = new Map(files.map((file) => [file.key, file.size]))
           if (
             post.photos.some(
-              ({ file }) => (sizes.get(mediaKeys.postFile(post.id, file)) ?? 0) >= 40 * 1024 * 1024,
+              ({ file }) => (sizes.get(mediaKeys.postFile(post.id, file)) ?? 0) > 40 * 1024 * 1024,
             )
           )
-            problem = 'Images must be under 40 MB'
+            problem = 'Images must be at most 40 MB'
+          if (
+            post.photos.some(
+              ({ file }) =>
+                /\.gif$/i.test(file) &&
+                (sizes.get(mediaKeys.postFile(post.id, file)) ?? 0) > 15 * 1024 * 1024,
+            )
+          )
+            problem = 'GIFs must be at most 15 MB'
         }
         return settings.channels.map((channel) => ({
           channel,
@@ -134,15 +142,26 @@ export class BufferIntegration extends Context.Service<
 
         let send = Effect.gen(function* () {
           let targets = yield* destinations({ ...buffer, channels }, record, siteUrl)
+          // A Buffer asset belongs to one organization and can be reused by all its channels.
+          let files = shareFiles(record, siteUrl)
+          let uploads = yield* Cache.make({
+            capacity: channels.length,
+            lookup: (organizationId: string) =>
+              Effect.gen(function* () {
+                let api = bufferApi(client, yield* open(buffer))
+                let ids = yield* api.prepare(organizationId, files)
+                return { api, ids }
+              }),
+          })
           yield* Effect.forEach(
             targets,
             ({ channel, reason: problem }) =>
               Effect.gen(function* () {
                 let result = problem
                   ? 'Skipped. ' + problem
-                  : yield* open(buffer).pipe(
-                      Effect.flatMap((key) =>
-                        bufferApi(client, key).publish(shareInput(channel, record, siteUrl)),
+                  : yield* Cache.get(uploads, channel.organizationId).pipe(
+                      Effect.flatMap(({ api, ids }) =>
+                        api.publish(shareInput(channel, record, siteUrl, ids)),
                       ),
                       Effect.catchTag('BufferFailure', (error) =>
                         Effect.succeed(
@@ -173,7 +192,7 @@ export class BufferIntegration extends Context.Service<
         // A server restart can interrupt delivery. An ambiguous mutation must not be replayed.
         let now = yield* Clock.currentTimeMillis
         return rows.map((row) =>
-          !row.result && now - row.started_at > 120000
+          !row.result && now - row.started_at > 10 * 60 * 1000
             ? { ...row, result: 'Delivery unknown. Check Buffer.' }
             : row,
         )

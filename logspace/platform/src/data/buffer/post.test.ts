@@ -6,7 +6,7 @@ import twitterText from 'twitter-text'
 
 import { channel, success } from '../../../test/buffer.ts'
 import { bufferApi } from './api.ts'
-import { shareInput, shareText, unavailable } from './post.ts'
+import { shareFiles, shareInput, shareText, unavailable } from './post.ts'
 
 const base = { id: 'testpost01', date: '2026-11-27T00:00:00Z' }
 const site = 'https://example.com'
@@ -43,12 +43,15 @@ it('uses a video asset without the poster, and distinguishes Reels from gallery 
     type: 'video',
     video: { file: 'clip #1.mp4', poster: 'poster.jpg' },
   } as const
-  expect(shareInput(instagram, video, site)).toEqual({
+  expect(shareFiles(video, site)).toEqual([
+    { filename: 'clip #1.mp4', url: url + '/clip%20%231.mp4' },
+  ])
+  expect(shareInput(instagram, video, site, ['video-id'])).toEqual({
     channelId: instagram.id,
     mode: 'shareNow',
     schedulingType: 'automatic',
     text: '',
-    assets: [{ video: { url: url + '/clip%20%231.mp4' } }],
+    assets: [{ video: { id: 'video-id' } }],
     metadata: { instagram: { type: 'reel', shouldShareToFeed: true } },
   })
   expect(unavailable(notes, { ...video, video: { file: 'clip.webm' } })).toContain('MP4')
@@ -80,7 +83,7 @@ it('checks delivery of an accepted post without issuing a second mutation', asyn
   let failure = await Effect.runPromise(
     Effect.gen(function* () {
       let fiber = yield* Effect.forkChild(
-        Effect.flip(api.publish(shareInput(notes, text('Hello'), site))),
+        Effect.flip(api.publish(shareInput(notes, text('Hello'), site, []))),
       )
       yield* TestClock.adjust('2 seconds')
       return yield* Fiber.join(fiber)
@@ -88,4 +91,35 @@ it('checks delivery of an accepted post without issuing a second mutation', asyn
   )
   expect(failure.message).toBe('Channel disconnected')
   expect(calls).toBe(2)
+})
+
+it('waits for processing media and preserves gallery order when Buffer returns reversed IDs', async () => {
+  let calls = 0
+  let client = HttpClient.make((request) => {
+    calls++
+    let response =
+      calls <= 2
+        ? Response.json({ id: String(calls), status: 'processing' }, { status: 202 })
+        : Response.json({
+            data: {
+              assets: { edges: ['2', '1'].map((id) => ({ node: { id, status: 'ready' } })) },
+            },
+          })
+    return Effect.succeed(HttpClientResponse.fromWeb(request, response))
+  })
+  let api = bufferApi(client, 'mock-key')
+  let ids = await Effect.runPromise(
+    Effect.gen(function* () {
+      let fiber = yield* Effect.forkChild(
+        api.prepare(
+          'org',
+          ['a.jpg', 'b.jpg'].map((filename) => ({ filename, url: url + '/' + filename })),
+        ),
+      )
+      yield* TestClock.adjust('5 seconds')
+      return yield* Fiber.join(fiber)
+    }).pipe(Effect.provide(TestClock.layer())),
+  )
+  expect(ids).toEqual(['1', '2'])
+  expect(calls).toBe(3)
 })

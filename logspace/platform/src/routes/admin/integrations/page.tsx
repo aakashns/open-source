@@ -671,8 +671,8 @@ function BufferSection({ channels, notice, error, unreadable }: BufferSectionPro
         Cross-post new posts to X, Instagram Business or Creator accounts and Substack Notes.
         Connect up to three channels on <a href="https://buffer.com/pricing">Buffer’s free plan</a>,
         then create a personal key in{' '}
-        <a href="https://publish.buffer.com/settings/api">Settings → API</a> with account read and
-        post read and write permissions.
+        <a href="https://publish.buffer.com/settings/api">Settings → API</a> with permission to read
+        your account and to read and write posts and assets.
       </p>
       {notice ? (
         <Alert role="status">

@@ -34,7 +34,7 @@ Keep images beside your local Markdown file. LogSpace serves them at `/posts/<id
 ### Cross-post with Buffer
 
 1. Create a [free Buffer account](https://buffer.com/pricing). In **Channels**, connect up to three accounts. LogSpace supports X, Instagram Business or Creator, and Substack Notes.
-2. In [Buffer → Settings → API](https://publish.buffer.com/settings/api), create a personal key that can read your account and read and write posts. Copy it into **LogSpace → Admin → Integrations → Buffer** and select **Connect**. Use **Refresh** after changing channels in Buffer.
+2. In [Buffer → Settings → API](https://publish.buffer.com/settings/api), create a personal key with `account:read`, `posts:read`, `posts:write`, `assets:read` and `assets:write` permissions. Copy it into **LogSpace → Admin → Integrations → Buffer** and select **Connect**. Use **Refresh** after changing channels in Buffer.
 3. In **New Post**, review the checked destinations before selecting **Post**. Instagram needs a photo or video. Buffer fetches attachments from your public site, so make sure the site URL in **Branding** is reachable from the internet.
 4. Check each channel’s result on the published post while logged in. If delivery is uncertain, check Buffer before posting again. Edits and deletions in LogSpace leave social posts alone.
 

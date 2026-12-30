@@ -46,6 +46,9 @@ const network = Layer.succeed(
   PublicNetwork.of({
     resolve: async () => ['93.184.215.14'],
     fetch: async (url, init) => {
+      if (url.hostname === 'uploads.buffer.com') {
+        return Response.json({ id: 'fixture-asset', status: 'ready' })
+      }
       if (url.hostname === 'api.buffer.com') {
         let { query, variables } = await new Response(init.body).json()
         if (query.includes('Organizations')) return Response.json({ data: organizations })

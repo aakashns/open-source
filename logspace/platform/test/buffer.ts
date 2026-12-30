@@ -1,6 +1,7 @@
 // GraphQL fixtures shared by the browser server and route tests.
 export function channel(service: string) {
   return {
+    organizationId: 'org',
     id: service + '-id',
     name: 'mira',
     service,
