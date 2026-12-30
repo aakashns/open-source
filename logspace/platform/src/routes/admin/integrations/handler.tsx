@@ -267,7 +267,8 @@ const connectSubstack = adminOnly((session) =>
   Effect.gen(function* () {
     let form = yield* readForm(FORM_LIMIT)
     let cookie = formText(form, 'cookie')
-    let publicationId = form.has('publicationId') ? formText(form, 'publicationId') : undefined
+    // Even an older tab that submits both fields must not switch the audience on cookie replacement.
+    let publicationId = form.has('cookie') ? undefined : formText(form, 'publicationId')
     return yield* (yield* SiteConfigCommands).saveSubstack(cookie, publicationId).pipe(
       Effect.flatMap(() =>
         doneRedirect(session, publicationId ? 'publicationSaved' : 'substackSaved'),

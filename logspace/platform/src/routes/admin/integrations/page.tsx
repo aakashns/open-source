@@ -776,10 +776,10 @@ function SubstackSection({
           <AlertTitle>{error}</AlertTitle>
         </Alert>
       ) : null}
-      <form method="post" action={urls.admin.saveSubstack()}>
-        <FieldGroup>
-          {choose && publications ? (
-            <LabelledField label="Publication" for="substack-publication">
+      {choose && publications ? (
+        <form method="post" action={urls.admin.saveSubstack()}>
+          <LabelledField label="Publication" for="substack-publication">
+            <div class="actions publication-choice">
               <NativeSelect id="substack-publication" name="publicationId" required>
                 {!selected ? (
                   <option value="" selected disabled>
@@ -792,34 +792,26 @@ function SubstackSection({
                   </option>
                 ))}
               </NativeSelect>
-            </LabelledField>
-          ) : null}
+              <Button type="submit">Save</Button>
+            </div>
+          </LabelledField>
+        </form>
+      ) : null}
+      <form method="post" action={urls.admin.saveSubstack()}>
+        <FieldGroup>
           <LabelledField label="Substack session cookie" for="substack-cookie">
             <Input
               id="substack-cookie"
               type="password"
               name="cookie"
               autocomplete="off"
-              placeholder={
-                choose
-                  ? 'Leave blank to keep the saved cookie'
-                  : connected
-                    ? 'Enter a new session cookie'
-                    : undefined
-              }
+              placeholder={connected ? 'Enter a new session cookie' : undefined}
             />
           </LabelledField>
           <div class="actions buffer-actions">
-            <Button type="submit">
-              {choose ? 'Save' : connected ? 'Replace cookie' : 'Connect'}
-            </Button>
+            <Button type="submit">{connected ? 'Replace cookie' : 'Connect'}</Button>
             {connected ? (
-              <Button
-                type="submit"
-                formnovalidate
-                formaction={urls.admin.removeSubstack()}
-                variant="destructive"
-              >
+              <Button type="submit" formaction={urls.admin.removeSubstack()} variant="destructive">
                 Disconnect
               </Button>
             ) : null}

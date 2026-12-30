@@ -87,6 +87,11 @@
 }
 
 @layer components {
+  .publication-choice > [data-slot='native-select-wrapper'] {
+    flex: 1;
+    min-width: 0;
+  }
+
   .buffer-actions {
     flex-wrap: wrap;
   }

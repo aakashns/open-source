@@ -245,21 +245,23 @@ export class Substack extends Context.Service<
 
       const share = Effect.fn('Substack.share')(function* (record: Article, publication: string) {
         let { substack, siteUrl } = yield* site.saved
-        if (
-          !substack?.subdomain ||
-          substack.publicationId === null ||
-          !siteUrl ||
-          publication !== String(substack.publicationId)
-        )
-          return
+        let target =
+          substack?.subdomain &&
+          substack.publicationId !== null &&
+          publication === String(substack.publicationId) &&
+          siteUrl
+            ? substack
+            : undefined
         let started = yield* Clock.currentTimeMillis
-        // Use the same receipts and public links as Buffer, without a Buffer polling ID.
-        yield* sql`insert into buffer_shares (post_id, channel_id, service, name, started_at)
-        values (${record.id}, 'substack:article', 'substack-article', ${substack.subdomain}, ${started})`.pipe(
+        // Never label a stale selection with the replacement publication's name.
+        let result = target ? null : 'Skipped. The Substack connection or publication changed.'
+        yield* sql`insert into buffer_shares (post_id, channel_id, service, name, started_at, result)
+        values (${record.id}, 'substack:article', 'substack-article', ${target?.subdomain ?? ''}, ${started}, ${result})`.pipe(
           Effect.orDie,
         )
+        if (!target || !siteUrl) return
         yield* Effect.forkIn(
-          publish(record, substack, siteUrl).pipe(
+          publish(record, target, siteUrl).pipe(
             Effect.match({
               onSuccess: (link) => ({ result: 'Published', link }),
               onFailure: (error) => ({ result: error.message, link: null }),

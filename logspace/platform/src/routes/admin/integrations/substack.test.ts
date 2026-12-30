@@ -174,7 +174,7 @@ it('publishes one full article with hosted images and subscriber delivery, even 
   expect(html).not.toContain(cookie)
 })
 
-it('ignores captions, unselected articles and stale publication IDs', async () => {
+it('ignores captions and unselected articles and reports stale publication IDs privately', async () => {
   await connect()
   requests = []
   await post(path, new URLSearchParams({ post_id: id, caption: 'Short', substack: '21' }))
@@ -183,6 +183,31 @@ it('ignores captions, unselected articles and stale publication IDs', async () =
     path,
     new URLSearchParams({ post_id: 'testpost03', markdown: 'Title\n\nBody', substack: '14' }),
   )
+  expect(requests).toHaveLength(0)
+  let receipts = (postId: string) =>
+    app.run(BufferIntegration.use((buffer) => buffer.receipts(postId)))
+  expect(await receipts(id)).toHaveLength(0)
+  expect(await receipts('testpost02')).toHaveLength(0)
+  expect(await receipts('testpost03')).toMatchObject([
+    {
+      name: '',
+      external_link: null,
+      pending: false,
+      result: 'Skipped. The Substack connection or publication changed.',
+    },
+  ])
+  expect(await (await app.adminFetch(path + '/testpost03/edit')).text()).toContain(
+    'Skipped. The Substack connection or publication changed.',
+  )
+  expect(await (await app.fetch('/posts/testpost03')).text()).not.toContain('Skipped.')
+})
+
+it('reports a selected delivery when Substack was disconnected after opening the composer', async () => {
+  await connect()
+  await post(integration + '/remove', new URLSearchParams())
+  requests = []
+  await post(path, new URLSearchParams({ post_id: id, markdown: 'Title\n\nBody', substack: '21' }))
+  expect((await delivered()).result).toContain('Skipped.')
   expect(requests).toHaveLength(0)
 })
 
@@ -216,9 +241,10 @@ it('saves just one admin publication and preserves that choice across cookie and
     expect((await choose(invalid)).status).toBe(400)
     expect(await saved()).toEqual(settings)
   }
-  expect((await post(integration, new URLSearchParams({ cookie: 'fresh-session' }))).status).toBe(
-    303,
-  )
+  expect(
+    (await post(integration, new URLSearchParams({ cookie: 'fresh-session', publicationId: '21' })))
+      .status,
+  ).toBe(303)
   expect(await saved()).toMatchObject({ publicationId: 14 })
   account.primaryPublication.id = 31
   let composer = await (await app.adminFetch(path + '/new')).text()
