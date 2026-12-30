@@ -1,29 +1,35 @@
 import { Clock, Effect } from 'effect'
 import type { SqlClient } from 'effect/sql'
+import type { SavedSiteConfig } from '../site/site.ts'
 
 export function platform(service: string) {
   return service === 'substack-article' ? 'substack' : service
 }
 
-// Reserve before starting any network writes. Two tabs (even targeting different
-// accounts) cannot both claim a platform. The composer can still select several
-// accounts together in its original batch.
+export interface RepostConfirmation {
+  config: SavedSiteConfig
+  previous: number | null
+}
+
+// Only one tab can act on the same confirmation, even across different accounts.
+// Reopening the menu confirms the next attempt, including after a failed send.
+// The composer can still select multiple accounts in its original batch.
 export const reserveShares = Effect.fn('reserveShares')(function* (
   sql: SqlClient.SqlClient,
   postId: string,
   channels: readonly { id: string; service: string; name: string; skipped?: string | undefined }[],
+  previous: number | null = null,
 ) {
-  let started = yield* Clock.currentTimeMillis
+  let now = yield* Clock.currentTimeMillis
   return yield* Effect.gen(function* () {
-    let existing = yield* sql<{ service: string; channel_id: string }>`
-      select service, channel_id from buffer_shares where post_id = ${postId} and retryable = 0`
-    let available = channels.filter(
-      ({ service, id }) =>
-        !existing.some(
-          (row) => row.channel_id === id || platform(row.service) === platform(service),
-        ),
-    )
+    let existing = yield* sql<{ service: string; started_at: number }>`
+      select service, started_at from buffer_shares where post_id = ${postId} order by started_at desc`
+    let available = channels.filter(({ service }) => {
+      let latest = existing.find((row) => platform(row.service) === platform(service))
+      return (latest?.started_at ?? null) === previous
+    })
     if (!available.length) return
+    let started = Math.max(now, (previous ?? -1) + 1)
     let rows = available.map(({ id, service, name, skipped }) => ({
       post_id: postId,
       channel_id: id,
@@ -31,9 +37,12 @@ export const reserveShares = Effect.fn('reserveShares')(function* (
       name,
       started_at: started,
       result: skipped ?? null,
-      retryable: skipped ? 1 : 0,
     }))
-    yield* sql`insert or replace into buffer_shares ${sql.insert(rows)}`
+    yield* sql`insert into buffer_shares ${sql.insert(rows)}
+      on conflict(post_id, channel_id) do update set
+        name=excluded.name, service=excluded.service, started_at=excluded.started_at,
+        previous_link=coalesce(external_link, previous_link), external_link=null,
+        result=excluded.result, pending_id=null, checked_at=null`
     return { started, ids: new Set(available.map((channel) => channel.id)) }
   }).pipe(sql.withTransaction, Effect.orDie)
 })

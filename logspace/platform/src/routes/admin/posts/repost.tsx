@@ -2,7 +2,7 @@ import { Effect, Schema } from 'effect'
 import { HttpRouter } from 'effect/http'
 
 import { BufferIntegration } from '../../../data/buffer/buffer.ts'
-import { Platform, platformReceipt, repost, repostOptions } from '../../../data/posts/repost.ts'
+import { Platform, platformHistory, repost, repostOptions } from '../../../data/posts/repost.ts'
 import { readForm } from '../../../lib/http/forms.ts'
 import { param } from '../../../lib/http/pages.ts'
 import { notFound, patch } from '../../../lib/http/responses.ts'
@@ -40,7 +40,7 @@ const delivery = (submit: boolean) =>
         )
       }
       let rows = yield* (yield* BufferIntegration).receipts(id)
-      let receipt = platformReceipt(rows, service)
+      let [receipt] = platformHistory(rows, service)
       return patch(
         [
           'repost-' + service + '-body',

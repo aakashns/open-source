@@ -94,9 +94,14 @@ export function RepostItems({ choices }: { choices?: RepostChoice[] }): Html {
 export function RepostDialogs({ id, choices }: { id: string; choices: RepostChoice[] }): Html {
   return (
     <div id="repost-dialogs" data-signals="{_posting: false}">
-      {choices.map(({ service, accounts, article }) => {
+      {choices.map(({ service, accounts, article, published, previousLink, uncertain }) => {
         let [first] = accounts
         if (!first) return null
+        let repeat = published || uncertain
+        let prompt = repeat ? 'Post again as' : 'Post as'
+        if (article) prompt = repeat ? 'Publish this article again on' : 'Publish this article on'
+        else if (service === 'substack')
+          prompt = repeat ? 'Post another Substack Note as' : 'Post a Substack Note as'
         let dialog = 'repost-' + service
         let action = urls.admin.repost(id, service)
         return (
@@ -108,22 +113,35 @@ export function RepostDialogs({ id, choices }: { id: string; choices: RepostChoi
               data-on:submit__prevent="@post(el.action, {contentType: 'form'})"
               data-indicator:_posting
             >
+              {published ? (
+                <p>
+                  This was already posted to {labels[service]}.
+                  {previousLink ? (
+                    <a
+                      class="text-link previous-post"
+                      href={previousLink}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                    >
+                      {previousLink}
+                    </a>
+                  ) : null}
+                </p>
+              ) : null}
+              {uncertain ? (
+                <p>The last delivery is unconfirmed. Posting again may create a duplicate.</p>
+              ) : null}
               {accounts.length === 1 ? (
                 <>
                   <input type="hidden" name="account" value={first.value} />
                   <p>
-                    {article
-                      ? 'Publish this article on '
-                      : service === 'substack'
-                        ? 'Post a Substack Note as '
-                        : 'Post as '}
-                    <strong data-ignore>{first.label}</strong>
+                    {prompt} <strong data-ignore>{first.label}</strong>
                     {article ? ' and email all Substack subscribers?' : '?'}
                   </p>
                 </>
               ) : (
                 <label>
-                  {service === 'substack' ? 'Post a Substack Note as' : 'Post as'}
+                  {prompt}
                   <NativeSelect name="account" required>
                     {accounts.map((account) => (
                       <option value={account.value}>{account.label}</option>
@@ -143,9 +161,13 @@ export function RepostDialogs({ id, choices }: { id: string; choices: RepostChoi
                 <Button
                   type="submit"
                   data-attr:disabled="$_posting"
-                  data-text="$_posting ? 'Posting…' : 'Post'"
+                  data-text={
+                    repeat
+                      ? "$_posting ? 'Posting…' : 'Post again'"
+                      : "$_posting ? 'Posting…' : 'Post'"
+                  }
                 >
-                  Post
+                  {repeat ? 'Post again' : 'Post'}
                 </Button>
               </DialogFooter>
             </form>

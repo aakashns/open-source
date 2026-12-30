@@ -108,7 +108,7 @@ it('respects disconnecting the account during the live check', async () => {
   } finally {
     release.resolve()
   }
-  expect(await (await submitted).text()).toContain('account changed')
+  expect(await (await submitted).text()).toContain('delivery changed')
   expect(sent).toHaveLength(0)
 })
 
@@ -129,26 +129,64 @@ it('reserves a platform across accounts and concurrent submissions without editi
     release.resolve(data(success()))
   }
   expect((await result()).external_link).toBe('https://x.com/mira/status/123')
-  expect(await options()).toContain('Already posted')
+  expect(await options()).toContain('Post again')
   await post(twitter, { account: two })
   expect(sent).toHaveLength(1)
   expect(sent[0]?.text).toBe(original?.caption)
   expect(await record()).toEqual(original)
 })
 
-it('allows a retry after a definite rejection but blocks uncertain delivery', async () => {
+it('requires fresh confirmation after a rejection or an uncertain delivery', async () => {
   publish = async () => new Response('', { status: 429 })
   await post(twitter, { account: await account() })
-  expect((await result()).retryable).toBe(true)
+  expect((await result()).result).toContain('rate limit')
   publish = async () => {
     throw new Error('response lost')
   }
   let value = await account()
   await post(twitter, { account: value })
-  expect((await result()).retryable).toBe(false)
-  expect(await options()).toContain('Check delivery')
+  expect((await result()).result).toContain('Delivery unknown')
+  expect(await options()).toContain('may create a duplicate')
   await post(twitter, { account: value })
   expect(sent).toHaveLength(2)
+  publish = async () => data(success())
+  await post(twitter, { account: await account() })
+  expect((await result()).result).toBe('Published')
+  expect(sent).toHaveLength(3)
+})
+
+it('preserves the original URL through failed and pending reposts and switches to the new URL on success', async () => {
+  let first = await account()
+  await post(twitter, { account: first })
+  let old = 'https://x.com/mira/status/123'
+  expect((await result()).external_link).toBe(old)
+  let html = await options()
+  expect(html).toContain('already posted to Twitter')
+  expect(html).toContain(old)
+  await post(twitter, { account: first })
+  expect(sent).toHaveLength(1)
+  publish = async () => new Response('', { status: 429 })
+  await post(twitter, { account: await account() })
+  expect((await result()).external_link).toBeNull()
+  expect(await options()).toContain(old)
+  let links = async () => (await app.fetch('/posts/' + id + '/social/links')).text()
+  expect(await links()).toContain(old)
+  let release = Promise.withResolvers<Response>()
+  publish = () => release.promise
+  let replacement = 'https://x.com/mira/status/456'
+  let value = await account()
+  try {
+    await Promise.all([post(twitter, { account: value }), post(twitter, { account: value })])
+    expect(await links()).toContain(old)
+  } finally {
+    let response = success()
+    response.createPost.post.externalLink = replacement
+    release.resolve(data(response))
+  }
+  expect((await result()).external_link).toBe(replacement)
+  expect(await links()).toContain(replacement)
+  expect(await links()).not.toContain(old)
+  expect(sent).toHaveLength(3)
 })
 
 it('never redirects a confirmed Substack article to a different publication or sends it as a Note', async () => {
@@ -165,7 +203,7 @@ it('never redirects a confirmed Substack article to a different publication or s
   expect((await result()).external_link).toBe('https://trailnotes.substack.com/p/older-article')
   await post('/admin/posts', { post_id: id, caption: 'Edited into a short post' })
   await post(path, { account: value })
-  expect(await options()).toContain('Already posted')
+  expect(await options()).toContain('Post again')
   expect(articles).toHaveLength(2)
   expect(sent).toHaveLength(0)
 })

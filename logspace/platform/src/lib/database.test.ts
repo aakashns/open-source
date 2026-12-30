@@ -71,7 +71,7 @@ describe('migrations', () => {
       '0014_index_posts_by_date',
       '0015_normalize_post_dates',
       '0016_buffer_shares',
-      '0017_retryable_shares',
+      '0017_previous_share_link',
     ])
     expect(await migrate(file)).toHaveLength(16)
     expect(await migrate(file)).toEqual([])
@@ -172,8 +172,8 @@ describe('migrations', () => {
       },
       {
         id: '0017',
-        name: 'retryable_shares',
-        checksum: '8ffdf6d2c7d931c57a693e7abebdea68bd5d06ad0932b3c317fcb7b541a6447b',
+        name: 'previous_share_link',
+        checksum: '37569fc3c1a782b145235b3a18da54df8401c367ac88adafe7e7dbe2805e2df9',
         batch: 1,
       },
     ])
@@ -183,36 +183,6 @@ describe('migrations', () => {
     expect(columns).not.toContain('article_body')
     expect(db.query("select name from sqlite_master where name like '%drafts'").all()).toEqual([])
     db.close()
-  })
-
-  it('only makes definite failures retryable on upgrade', async () => {
-    let file = `/tmp/logspace2-migrations-shares-${process.pid}.sqlite`
-    await migrate(file)
-    let db = new Database(file)
-    db.run("delete from data_table_migrations where id = '0017'")
-    db.run('alter table buffer_shares drop column retryable')
-    db.run(
-      "insert into posts (id, type, date, caption) values ('olderpost1','text','2026-01-01T00:00:00Z','Hi')",
-    )
-    let insert =
-      db.prepare(`insert into buffer_shares (post_id, channel_id, service, name, started_at, result)
-      values ('olderpost1', ?, ?, 'mira', 0, ?)`)
-    insert.run('sent', 'twitter', 'Published')
-    insert.run('in-progress', 'instagram', null)
-    insert.run('rejected', 'twitter', 'Failed. Rejected')
-    insert.run('approval', 'twitter', 'Failed. Needs approval in Buffer.')
-    insert.run('unknown', 'substack-article', 'Delivery unknown. Check Substack.')
-    insert.run('expired', 'substack-article', 'Substack session invalid or expired')
-    db.close()
-    expect(await migrate(file)).toEqual(['0017_retryable_shares'])
-    db = new Database(file, { readonly: true })
-    expect(
-      db
-        .query('select channel_id from buffer_shares where retryable = 1 order by channel_id')
-        .values(),
-    ).toEqual([['expired'], ['rejected']])
-    db.close()
-    await Bun.file(file).delete()
   })
 
   it('renames a saved social preview image to the banner image', async () => {

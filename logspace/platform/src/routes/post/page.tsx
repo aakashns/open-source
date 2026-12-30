@@ -51,9 +51,10 @@ export function SocialLinks({
   refresh?: boolean
 }): Html {
   let pending = refresh && rows.some((row) => row.pending)
-  let links = rows.flatMap(({ service, external_link }) =>
-    external_link ? [{ service, href: external_link }] : [],
-  )
+  let links = rows.flatMap(({ service, external_link, previous_link }) => {
+    let href = external_link ?? previous_link
+    return href ? [{ service, href }] : []
+  })
   return (
     <span
       id="social-links"

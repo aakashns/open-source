@@ -56,7 +56,7 @@ The composer checks the session when it opens. If it has expired, use **Manage**
 
 While signed in, open the post from its timestamp. Select **…** and choose **Post to Instagram**, **Post to Twitter**, or **Post to Substack**. Check the account or publication and select **Post**. The dialog shows the result and links to the published post when the platform returns its URL.
 
-**Post to Substack** sends a Markdown article to the selected publication and emails its subscribers. Other posts become Notes. Cross-posting leaves the original date unchanged and sends no new LogSpace email. LogSpace disables a platform while delivery is pending, after success, or if the outcome is unknown. You can try again after a definite failure.
+**Post to Substack** sends a Markdown article to the selected publication and emails its subscribers. Other posts become Notes. Cross-posting leaves the original date unchanged and sends no new LogSpace email. To publish another copy, choose the same platform again. The confirmation shows the last known link when available. **Post again** creates a new post even if the earlier one still exists. The icon beside the timestamp keeps its previous link until a new URL arrives.
 
 ## Updates and backups
 

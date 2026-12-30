@@ -8,15 +8,14 @@ import { mediaKeys, MediaStorage } from '../../lib/media-storage.ts'
 import { PublicHttpLive } from '../../lib/public-http.ts'
 import { Secrets } from '../../lib/secrets.ts'
 import { urls } from '../../lib/urls.ts'
-import { reserveShares } from '../buffer/shares.ts'
+import { reserveShares, type RepostConfirmation } from '../buffer/shares.ts'
 import type { PostRecord } from '../posts/post.ts'
 import { SiteConfigQueries } from '../site/queries.ts'
-import { SubstackPublication, type SubstackSettings, type SavedSiteConfig } from '../site/site.ts'
+import { SubstackPublication, type SubstackSettings } from '../site/site.ts'
 import { article } from './article.ts'
 
 export class SubstackFailure extends Schema.TaggedError<SubstackFailure>()('SubstackFailure', {
   message: Schema.String,
-  uncertain: Schema.optionalKey(Schema.Boolean),
 }) {}
 const fail = (message: string) => new SubstackFailure({ message })
 const expired = 'Substack session invalid or expired'
@@ -60,7 +59,7 @@ export class Substack extends Context.Service<
     readonly share: (
       record: Article,
       publication: string,
-      config?: SavedSiteConfig,
+      confirmation?: RepostConfirmation,
     ) => Effect.Effect<void>
   }
 >()('logspace/Substack') {
@@ -244,15 +243,7 @@ export class Substack extends Context.Service<
         // Publishing can email the whole list even if its response is lost. Never retry it.
         let result = yield* request(cookie, origin, 'drafts/' + id + '/publish', published, {
           send: true,
-        }).pipe(
-          Effect.mapError(
-            () =>
-              new SubstackFailure({
-                message: 'Delivery unknown. Check Substack.',
-                uncertain: true,
-              }),
-          ),
-        )
+        }).pipe(Effect.mapError(() => fail('Delivery unknown. Check Substack.')))
         if (result.is_published === false) return yield* fail('Check the draft on Substack.')
         return origin + '/p/' + encodeURIComponent(result.slug)
       })
@@ -260,9 +251,9 @@ export class Substack extends Context.Service<
       const share = Effect.fn('Substack.share')(function* (
         record: Article,
         publication: string,
-        config?: SavedSiteConfig,
+        confirmation?: RepostConfirmation,
       ) {
-        let { substack, siteUrl } = config ?? (yield* site.saved)
+        let { substack, siteUrl } = confirmation?.config ?? (yield* site.saved)
         let target =
           substack?.subdomain &&
           substack.publicationId !== null &&
@@ -270,36 +261,33 @@ export class Substack extends Context.Service<
           siteUrl
             ? substack
             : undefined
-        let reservation = yield* reserveShares(sql, record.id, [
-          {
-            id: 'substack:article',
-            service: 'substack-article',
-            name: target?.subdomain ?? '',
-            skipped: target
-              ? undefined
-              : 'Skipped. The Substack connection or publication changed.',
-          },
-        ])
+        let reservation = yield* reserveShares(
+          sql,
+          record.id,
+          [
+            {
+              id: 'substack:article',
+              service: 'substack-article',
+              name: target?.subdomain ?? '',
+              skipped: target
+                ? undefined
+                : 'Skipped. The Substack connection or publication changed.',
+            },
+          ],
+          confirmation?.previous,
+        )
         if (!reservation || !target || !siteUrl) return
         yield* Effect.forkIn(
           publish(record, target, siteUrl).pipe(
             Effect.match({
-              onSuccess: (link) => ({ result: 'Published', link, retryable: false }),
-              onFailure: (error) => ({
-                result: error.message,
-                link: null,
-                retryable: !error.uncertain,
-              }),
+              onSuccess: (link) => ({ result: 'Published', link }),
+              onFailure: (error) => ({ result: error.message, link: null }),
             }),
             Effect.catchCause(() =>
-              Effect.succeed({
-                result: 'Delivery unknown. Check Substack.',
-                link: null,
-                retryable: false,
-              }),
+              Effect.succeed({ result: 'Delivery unknown. Check Substack.', link: null }),
             ),
-            Effect.flatMap(({ result, link, retryable }) =>
-              sql`update buffer_shares set result=${result}, external_link=${link}, retryable=${retryable ? 1 : 0}
+            Effect.flatMap(({ result, link }) =>
+              sql`update buffer_shares set result=${result}, external_link=${link}
           where post_id=${record.id} and channel_id='substack:article' and started_at=${reservation.started}`.pipe(
                 Effect.orDie,
               ),

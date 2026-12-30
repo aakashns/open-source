@@ -55,14 +55,13 @@ const created = Schema.Struct({
 })
 
 export interface Delivery {
-  retryable: boolean
   result: string
   externalLink: string | null
   pendingId: string | null
 }
 
-export function completed(result: string, retryable = true): Delivery {
-  return { result, retryable, externalLink: null, pendingId: null }
+export function completed(result: string): Delivery {
+  return { result, externalLink: null, pendingId: null }
 }
 
 export function bufferApi(client: HttpClient.HttpClient, key: string) {
@@ -196,7 +195,6 @@ export function bufferApi(client: HttpClient.HttpClient, key: string) {
     switch (current.status) {
       case 'sent':
         return {
-          retryable: false,
           result: 'Published',
           externalLink: current.externalLink?.includes(key) ? null : current.externalLink,
           pendingId: current.externalLink ? null : current.id,
@@ -207,10 +205,9 @@ export function bufferApi(client: HttpClient.HttpClient, key: string) {
         )
       case 'draft':
       case 'needs_approval':
-        return completed('Failed. Needs approval in Buffer.', false)
+        return completed('Failed. Needs approval in Buffer.')
       default:
         return {
-          retryable: false,
           result: 'Accepted by Buffer. Check Buffer for delivery.',
           externalLink: null,
           pendingId: current.id,

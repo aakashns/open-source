@@ -83,6 +83,11 @@
       overflow-wrap: anywhere;
     }
 
+    & .previous-post {
+      display: block;
+      margin-block-start: 0.25rem;
+    }
+
     & strong {
       font-weight: 600;
     }

@@ -2,7 +2,7 @@ import { fileURLToPath } from 'node:url'
 import { readFile } from 'node:fs/promises'
 import { expect, test } from '../../../../browser/fixtures.ts'
 
-test('an admin can cross-post an older photo once and see its link without reloading', async ({
+test('an admin can cross-post an older photo again and see its link without reloading', async ({
   page,
   app,
 }) => {
@@ -53,8 +53,14 @@ test('an admin can cross-post an older photo once and see its link without reloa
   await dialog.getByRole('button', { name: 'Done' }).click()
   await expect(page.getByRole('link', { name: 'View on Instagram' })).toHaveAttribute('href', link)
   await actions.click()
-  await expect(instagram).toContainText('Already posted')
-  await expect(instagram).toBeDisabled()
+  await expect(instagram).toHaveText('Post to Instagram')
+  await instagram.click()
+  await expect(dialog).toContainText('already posted to Instagram')
+  await expect(dialog.getByRole('link', { name: link })).toHaveAttribute('href', link)
+  await dialog.getByRole('button', { name: 'Post again' }).click()
+  await expect(dialog.getByRole('status')).toContainText('Posted to Instagram.')
+  await dialog.getByRole('button', { name: 'Done' }).click()
+  await actions.click()
   await page.getByRole('menuitem', { name: 'Post to Substack' }).click()
   await expect(dialog).toContainText('Post a Substack Note as @mira?')
   await dialog.getByRole('button', { name: 'Post', exact: true }).click()
@@ -86,6 +92,13 @@ test('an older Markdown post goes to the confirmed Substack publication', async 
   )
   await page.reload()
   await actions.click()
-  await expect(substack).toContainText('Already posted')
-  await expect(substack).toBeDisabled()
+  await substack.click()
+  await expect(dialog).toContainText('already posted to Substack')
+  await expect(dialog).toContainText('email all Substack subscribers')
+  await expect(dialog.getByRole('link')).toHaveAttribute(
+    'href',
+    'https://fieldletters.substack.com/p/a-quiet-morning',
+  )
+  await dialog.getByRole('button', { name: 'Post again' }).click()
+  await expect(dialog.getByRole('status')).toContainText('Posted to Substack.')
 })
