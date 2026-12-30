@@ -52,6 +52,12 @@ In **New Post**, switch to **Markdown**. With **Substack** checked, **Post** pub
 
 The composer checks the session when it opens. If it has expired, use **Manage** to replace the cookie. Check delivery under **Edit Post**. Edits do not resend, and deleting a LogSpace post leaves Substack unchanged. If delivery is uncertain, check Substack before publishing again.
 
+### Cross-post an older post
+
+While signed in, open the post from its timestamp. Select **…** and choose **Post to Instagram**, **Post to Twitter**, or **Post to Substack**. Check the account or publication and select **Post**. The dialog shows the result and links to the published post when the platform returns its URL.
+
+**Post to Substack** sends a Markdown article to the selected publication and emails its subscribers. Other posts become Notes. Cross-posting leaves the original date unchanged and sends no new LogSpace email. LogSpace disables a platform while delivery is pending, after success, or if the outcome is unknown. You can try again after a definite failure.
+
 ## Updates and backups
 
 ```sh

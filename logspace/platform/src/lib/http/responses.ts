@@ -2,6 +2,7 @@
 import { Effect } from 'effect'
 import { HttpServerRequest, HttpServerResponse } from 'effect/http'
 
+import type { Html } from '#jsx/jsx-runtime'
 import type { StoredFile } from '../media-storage.ts'
 
 // For URLs with a hash of what they serve in them, which change when it does.
@@ -16,6 +17,24 @@ export const textFileResponse = (body: string, type: string) =>
   HttpServerResponse.text(body, { contentType: `${type}; charset=utf-8` })
 
 export const notFound = () => textResponse('Not Found', 404)
+
+// Parts of a page for Datastar to replace, by id, or with `inner`, to morph the inside of,
+// as server-sent events.
+export const patch = (...patches: [id: string, html: Html, mode?: 'inner'][]) =>
+  HttpServerResponse.text(
+    patches
+      .map(
+        ([id, html, mode = 'replace']) =>
+          `event: datastar-patch-elements\ndata: selector #${id}\ndata: mode ${mode}\n` +
+          html.value
+            .split(/\r\n?|\n/)
+            .map((line) => `data: elements ${line}\n`)
+            .join('') +
+          '\n',
+      )
+      .join(''),
+    { contentType: 'text/event-stream' },
+  )
 
 // A redirect after a form is handled is a 303, so the browser follows it with a GET.
 export const redirect = (location: string, status: 302 | 303 = 302) =>

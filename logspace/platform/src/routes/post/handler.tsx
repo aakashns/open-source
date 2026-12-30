@@ -12,16 +12,14 @@ import { PostQueries } from '../../data/posts/queries.ts'
 import { configuredSite } from '../../data/site/queries.ts'
 import { pageContext, pageResponse, param, requestUrl } from '../../lib/http/pages.ts'
 import { fileResponse, IMMUTABLE, notFound, needsWebpFallback } from '../../lib/http/responses.ts'
+import { POST_ACTION_STYLES } from './actions.tsx'
 import { POST_PAGE_STYLES, PostNotFound, PostPage, SocialLinks } from './page.tsx'
 
 // Only confirmed destination URLs leave the admin. Pending posts refresh this fragment
 // while LogSpace checks delivery in the background.
 const socialLinks = Effect.fn('socialLinks')(function* (id: string) {
   let rows = yield* (yield* BufferIntegration).receipts(id)
-  let links = rows.flatMap(({ service, external_link }) =>
-    external_link ? [{ service, href: external_link }] : [],
-  )
-  return <SocialLinks id={id} links={links} pending={rows.some((row) => row.pending)} />
+  return <SocialLinks id={id} rows={rows} />
 })
 
 const refreshLinks = Effect.gen(function* () {
@@ -59,9 +57,15 @@ const showPost = Effect.gen(function* () {
       page={page}
       meta={getPostMeta(post)}
       preloadImage={getPriorityImage(post)}
-      styles={POST_PAGE_STYLES}
+      styles={POST_PAGE_STYLES + (page.showCompose ? POST_ACTION_STYLES : '')}
     >
-      <PostPage links={links} post={post} siteUrl={site.siteUrl} preview={preview} />
+      <PostPage
+        admin={page.showCompose}
+        links={links}
+        post={post}
+        siteUrl={site.siteUrl}
+        preview={preview}
+      />
     </Document>,
   )
 })

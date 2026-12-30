@@ -1,12 +1,14 @@
 import type { Html } from '#jsx/jsx-runtime'
 
 import { PlatformIcon } from '../../components/buffer.tsx'
-import { platformLabel } from '../../data/buffer/post.ts'
 import { Button } from '../../components/ui/button.tsx'
 import { PostText, POST_STYLES, PostMedia, PostMeta } from '../../components/post.tsx'
 import { stylesheet } from '../../components/stylesheet.ts'
+import type { ShareReceipt } from '../../data/buffer/buffer.ts'
+import { platformLabel } from '../../data/buffer/post.ts'
 import type { LinkPreview, Post } from '../../data/posts/presentation.ts'
 import { urls } from '../../lib/urls.ts'
+import { PostActions } from './actions.tsx'
 import css from './page.css' with { type: 'text' }
 
 // For a post's page, and the page saying there's no post.
@@ -14,6 +16,7 @@ export const POST_PAGE_STYLES = POST_STYLES + stylesheet(css)
 
 // A post on its own page.
 export function PostPage(props: {
+  admin: boolean
   post: Post
   links: Html
   siteUrl: string
@@ -22,7 +25,11 @@ export function PostPage(props: {
   let { post, siteUrl, preview } = props
   return (
     <article class="post-page">
-      <PostMeta post={post} siteUrl={siteUrl}>
+      <PostMeta
+        post={post}
+        siteUrl={siteUrl}
+        actions={props.admin ? <PostActions id={post.id} siteUrl={siteUrl} /> : undefined}
+      >
         {props.links}
       </PostMeta>
       <PostText post={post} siteUrl={siteUrl} />
@@ -36,13 +43,17 @@ export function PostPage(props: {
 
 export function SocialLinks({
   id,
-  links,
-  pending,
+  rows,
+  refresh = true,
 }: {
   id: string
-  links: readonly { service: string; href: string }[]
-  pending: boolean
+  rows: readonly ShareReceipt[]
+  refresh?: boolean
 }): Html {
+  let pending = refresh && rows.some((row) => row.pending)
+  let links = rows.flatMap(({ service, external_link }) =>
+    external_link ? [{ service, href: external_link }] : [],
+  )
   return (
     <span
       id="social-links"

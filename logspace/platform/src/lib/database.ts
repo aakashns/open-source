@@ -24,6 +24,7 @@ import dropPushSubscriptions from '../../db/migrations/0013_drop_push_subscripti
 import indexPostsByDate from '../../db/migrations/0014_index_posts_by_date.sql' with { type: 'text' }
 import normalizePostDates from '../../db/migrations/0015_normalize_post_dates.sql' with { type: 'text' }
 import bufferShares from '../../db/migrations/0016_buffer_shares.sql' with { type: 'text' }
+import retryableShares from '../../db/migrations/0017_retryable_shares.sql' with { type: 'text' }
 import { AppConfig } from './config.ts'
 
 const MIGRATIONS = [
@@ -42,6 +43,7 @@ const MIGRATIONS = [
   { id: '0014', name: 'index_posts_by_date', sql: indexPostsByDate },
   { id: '0015', name: 'normalize_post_dates', sql: normalizePostDates },
   { id: '0016', name: 'buffer_shares', sql: bufferShares },
+  { id: '0017', name: 'retryable_shares', sql: retryableShares },
 ]
 
 const JOURNAL = 'data_table_migrations'

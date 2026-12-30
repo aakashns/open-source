@@ -9,9 +9,8 @@
 // don't change until it's saved. Posting is a plain form submission, which saves the post, new or
 // published, and goes to it.
 import { DateTime, Effect } from 'effect'
-import { HttpRouter, HttpServerResponse } from 'effect/http'
+import { HttpRouter } from 'effect/http'
 
-import type { Html } from '#jsx/jsx-runtime'
 import { LinkCard } from '../../../components/post.tsx'
 import { BufferIntegration } from '../../../data/buffer/buffer.ts'
 import { LinkPreviews } from '../../../data/link-previews/link-previews.ts'
@@ -30,7 +29,13 @@ import {
   readForm,
 } from '../../../lib/http/forms.ts'
 import { param, requestUrl } from '../../../lib/http/pages.ts'
-import { fileResponse, notFound, redirect, textResponse } from '../../../lib/http/responses.ts'
+import {
+  patch,
+  fileResponse,
+  notFound,
+  redirect,
+  textResponse,
+} from '../../../lib/http/responses.ts'
 import { urls } from '../../../lib/urls.ts'
 import { firstFrame } from '../../../lib/video.ts'
 import { adminOnly, adminPage, message } from '../admin.tsx'
@@ -55,24 +60,6 @@ const postNotFound = message(
   </>,
   404,
 )
-
-// Parts of the composer for Datastar to replace, by id, or with `inner`, to morph the inside of,
-// as server-sent events.
-const patch = (...patches: [id: string, html: Html, mode?: 'inner'][]) =>
-  HttpServerResponse.text(
-    patches
-      .map(
-        ([id, html, mode = 'replace']) =>
-          `event: datastar-patch-elements\ndata: selector #${id}\ndata: mode ${mode}\n` +
-          html.value
-            .split(/\r\n?|\n/)
-            .map((line) => `data: elements ${line}\n`)
-            .join('') +
-          '\n',
-      )
-      .join(''),
-    { contentType: 'text/event-stream' },
-  )
 
 // A submitted composer, its post as it's published, if it is, and its loading link card, if any.
 const readComposer = Effect.gen(function* () {

@@ -27,7 +27,12 @@ const LINK_THUMBNAIL_SIZES = '6.5rem'
 
 // The line at the top of a post: date and time linking to the post's page, city, and a share
 // button.
-export function PostMeta(props: { post: Post; siteUrl: string; children?: Child }): Html {
+export function PostMeta(props: {
+  post: Post
+  siteUrl: string
+  actions?: Html | undefined
+  children?: Child
+}): Html {
   let { post } = props
   let href = urls.post(post.id)
   return (
@@ -41,7 +46,7 @@ export function PostMeta(props: { post: Post; siteUrl: string; children?: Child 
         </span>
         {props.children}
       </p>
-      <ShareButton url={props.siteUrl + href} />
+      {props.actions ?? <ShareButton url={props.siteUrl + href} />}
     </header>
   )
 }

@@ -97,14 +97,14 @@ export function LogoutButton({ link = false }: { link?: boolean }): Html {
 // Firefox on desktop), it copies the link instead and shows a check mark for two seconds. The
 // `_shared` signal (declared on <body>, see document.tsx) holds the link copied last, so the
 // button whose link it is shows the check mark.
-const SHARE =
+export const SHARE =
   'navigator.share ' +
   '? navigator.share({ url: el.dataset.url }).catch(() => null) ' +
   ': navigator.clipboard.writeText(el.dataset.url).then(() => (' +
   '$_shared = el.dataset.url, ' +
   'clearTimeout(el.resetTimer), ' +
   "el.resetTimer = setTimeout(() => ($_shared = ''), 2000)))"
-const IS_SHARED = '$_shared === el.dataset.url'
+export const IS_SHARED = '$_shared === el.dataset.url'
 const SHARE_LABEL = `${IS_SHARED} ? 'Link copied' : 'Share'`
 
 export function ShareButton(props: { url: string }): Html {

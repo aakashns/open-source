@@ -32,6 +32,7 @@ import { AdminIndexRoutes } from './routes/admin/index/handler.tsx'
 import { IntegrationRoutes } from './routes/admin/integrations/handler.tsx'
 import { AdminLoginRoutes } from './routes/admin/login/handler.tsx'
 import { PostListRoutes } from './routes/admin/posts/handler.tsx'
+import { RepostRoutes } from './routes/admin/posts/repost.tsx'
 import { SubscriberRoutes } from './routes/admin/subscribers/handler.tsx'
 import { AssetRoutes } from './routes/assets/handler.ts'
 import { DesignRoutes } from './routes/dev/design/handler.tsx'
@@ -181,6 +182,7 @@ export const AppRoutes = Layer.mergeAll(
   AdminLoginRoutes,
   AdminIndexRoutes,
   PostListRoutes,
+  RepostRoutes,
   ComposeRoutes,
   BrandingRoutes,
   IntegrationRoutes,
