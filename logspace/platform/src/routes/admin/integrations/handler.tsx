@@ -1,4 +1,4 @@
-// The services the site connects to, at /admin/integrations: Turnstile, email and Buffer. Each
+// The services the site connects to, at /admin/integrations: Turnstile, email, Buffer and Substack. Each
 // has a section of the page, with forms that post to its own URLs, so saving one never touches
 // another.
 import { Effect } from 'effect'
@@ -14,9 +14,11 @@ import { formText, SMALL_FORM_LIMIT, readForm } from '../../../lib/http/forms.ts
 import { redirect } from '../../../lib/http/responses.ts'
 import { AdminAuth, type AdminSession } from '../../../lib/http/admin-session.ts'
 import { urls } from '../../../lib/urls.ts'
+import { requestUrl } from '../../../lib/http/pages.ts'
 import { adminOnly, adminPage } from '../admin.tsx'
 import {
   type BufferSectionProps,
+  type SubstackSectionProps,
   type EmailSectionProps,
   type EmailTest,
   INTEGRATIONS_PAGE_STYLES,
@@ -32,6 +34,7 @@ const FORM_LIMIT = SMALL_FORM_LIMIT
 const integrationsPage = (
   sections: {
     turnstile?: Omit<TurnstileSectionProps, 'status'>
+    substack?: SubstackSectionProps
     buffer?: Omit<BufferSectionProps, 'channels' | 'unreadable'>
     email?: Omit<EmailSectionProps, 'status'>
   },
@@ -43,12 +46,23 @@ const integrationsPage = (
     let unreadable = site.buffer
       ? !(yield* (yield* BufferIntegration).readable(site.buffer))
       : false
+    let manage = (yield* requestUrl).searchParams.get('manage')
     let emailStatus = yield* (yield* Email).status(site.email)
     return yield* adminPage(
       'Integrations',
       <IntegrationsPage
         turnstile={{ ...sections.turnstile, status: turnstileStatus }}
-        buffer={{ ...sections.buffer, channels: site.buffer?.channels, unreadable }}
+        substack={{
+          ...sections.substack,
+          subdomain: site.substack?.subdomain,
+          manage: manage === 'substack',
+        }}
+        buffer={{
+          ...sections.buffer,
+          manage: manage === 'buffer',
+          channels: site.buffer?.channels,
+          unreadable,
+        }}
         email={{ ...sections.email, status: emailStatus }}
       />,
       {
@@ -62,6 +76,12 @@ const integrationsPage = (
 
 // What was done is shown once, on the page it leads back to.
 const FLASHES = {
+  substackSaved: {
+    substack: {
+      notice: 'Connected. Markdown articles can now be sent to all Substack subscribers.',
+    },
+  },
+  substackRemoved: { substack: { notice: 'Disconnected and the session cookie removed.' } },
   bufferSaved: {
     buffer: { notice: 'Connected. Choose where to share each new post in the composer.' },
   },
@@ -228,6 +248,24 @@ function testStatus(result: EmailTest): number {
   }
 }
 
+const connectSubstack = adminOnly((session) =>
+  Effect.gen(function* () {
+    let cookie = formText(yield* readForm(FORM_LIMIT), 'cookie')
+    return yield* (yield* SiteConfigCommands).saveSubstack(cookie).pipe(
+      Effect.flatMap(() => doneRedirect(session, 'substackSaved')),
+      Effect.catchTag('SubstackFailure', (error) =>
+        integrationsPage({ substack: { error: error.message } }, 400),
+      ),
+    )
+  }),
+)
+const removeSubstack = adminOnly((session) =>
+  Effect.gen(function* () {
+    yield* (yield* SiteConfigCommands).removeIntegration('substack')
+    return yield* doneRedirect(session, 'substackRemoved')
+  }),
+)
+
 const connectBuffer = (refresh: boolean) =>
   adminOnly((session) =>
     Effect.gen(function* () {
@@ -250,6 +288,8 @@ const removeBuffer = adminOnly((session) =>
 
 export const IntegrationRoutes = HttpRouter.addAll([
   HttpRouter.route('GET', '/admin/integrations', showIntegrations),
+  HttpRouter.route('POST', '/admin/integrations/substack', connectSubstack),
+  HttpRouter.route('POST', '/admin/integrations/substack/remove', removeSubstack),
   HttpRouter.route('POST', '/admin/integrations/buffer', connectBuffer(false)),
   HttpRouter.route('POST', '/admin/integrations/buffer/refresh', connectBuffer(true)),
   HttpRouter.route('POST', '/admin/integrations/buffer/remove', removeBuffer),

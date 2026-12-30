@@ -78,6 +78,7 @@ export function IntegrationsPage(props: {
   turnstile: TurnstileSectionProps
   email: EmailSectionProps
   buffer: BufferSectionProps
+  substack: SubstackSectionProps
 }): Html {
   return (
     <section class="admin-page">
@@ -90,6 +91,7 @@ export function IntegrationsPage(props: {
         <TurnstileSection {...props.turnstile} />
         <EmailSection {...props.email} />
         <BufferSection {...props.buffer} />
+        <SubstackSection {...props.substack} />
         <Separator />
       </div>
     </section>
@@ -652,19 +654,20 @@ function failureMessage(failure: TurnstileFailure): Child {
 }
 
 export interface BufferSectionProps {
+  manage?: boolean
   unreadable: boolean
   channels?: readonly BufferChannel[] | undefined
   notice?: string
   error?: string
 }
 
-function BufferSection({ channels, notice, error, unreadable }: BufferSectionProps): Html {
+function BufferSection({ manage, channels, notice, error, unreadable }: BufferSectionProps): Html {
   let badge = unreadable ? STATUSES.SecretUnreadable : channels ? STATUSES.SetUp : STATUSES.NotSetUp
   return (
     <Integration
       id="buffer"
       title="Buffer"
-      open={!!notice || !!error}
+      open={!!manage || !!notice || !!error}
       badge={<Badge variant={badge.variant}>{badge.label}</Badge>}
     >
       <p class="muted">
@@ -719,6 +722,69 @@ function BufferSection({ channels, notice, error, unreadable }: BufferSectionPro
                   Disconnect
                 </Button>
               </>
+            ) : null}
+          </div>
+        </FieldGroup>
+      </form>
+    </Integration>
+  )
+}
+
+export interface SubstackSectionProps {
+  subdomain?: string | undefined
+  manage?: boolean
+  notice?: string
+  error?: string
+}
+
+function SubstackSection({ subdomain, manage, notice, error }: SubstackSectionProps): Html {
+  return (
+    <Integration
+      id="substack"
+      title="Substack"
+      open={!!manage || !!notice || !!error}
+      badge={
+        <Badge variant={subdomain ? 'default' : 'secondary'}>
+          {subdomain ? subdomain + '.substack.com' : 'Not connected'}
+        </Badge>
+      }
+    >
+      <p class="muted">
+        Cross-post full Markdown articles to your primary publication. Each article goes to all
+        subscribers by email and Substack app inbox.
+      </p>
+      <p class="muted">
+        This unofficial integration uses your signed-in session. In your browser’s developer tools,
+        open Cookies for substack.com and copy only the value of <code>substack.sid</code> or{' '}
+        <code>connect.sid</code>. Treat it like a password.
+      </p>
+      {notice ? (
+        <Alert role="status">
+          <AlertTitle>{notice}</AlertTitle>
+        </Alert>
+      ) : null}
+      {error ? (
+        <Alert variant="destructive">
+          <AlertTitle>{error}</AlertTitle>
+        </Alert>
+      ) : null}
+      <form method="post" action={urls.admin.saveSubstack()}>
+        <FieldGroup>
+          <LabelledField label="Substack session cookie" for="substack-cookie">
+            <Input
+              id="substack-cookie"
+              type="password"
+              name="cookie"
+              autocomplete="off"
+              placeholder={subdomain ? 'Enter a new session cookie' : undefined}
+            />
+          </LabelledField>
+          <div class="actions buffer-actions">
+            <Button type="submit">{subdomain ? 'Replace cookie' : 'Connect'}</Button>
+            {subdomain ? (
+              <Button type="submit" formaction={urls.admin.removeSubstack()} variant="destructive">
+                Disconnect
+              </Button>
             ) : null}
           </div>
         </FieldGroup>

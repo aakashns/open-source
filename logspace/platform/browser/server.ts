@@ -8,6 +8,7 @@ import { createInterface } from 'node:readline'
 
 import { AppConfig } from '../src/lib/config.ts'
 import { PublicNetwork } from '../src/lib/public-http.ts'
+import { profile } from '../test/substack.ts'
 import { accounts, organizations, success } from '../test/buffer.ts'
 import { makeServer } from '../src/server.ts'
 
@@ -46,10 +47,22 @@ const network = Layer.succeed(
   PublicNetwork.of({
     resolve: async () => ['93.184.215.14'],
     fetch: async (url, init) => {
+      if (url.hostname === 'substack.com') {
+        if (held.has('/expired')) return new Response('', { status: 401 })
+        return Response.json(profile)
+      }
+      if (url.hostname === 'fieldletters.substack.com') {
+        return Response.json(
+          url.pathname.endsWith('/publish')
+            ? { slug: 'a-quiet-morning', is_published: true }
+            : { id: 42 },
+        )
+      }
       if (url.hostname === 'uploads.buffer.com') {
         return Response.json({ id: 'fixture-asset', status: 'ready' })
       }
       if (url.hostname === 'api.buffer.com') {
+        if (held.has('/revoked')) return new Response('', { status: 401 })
         let { query, variables } = await new Response(init.body).json()
         if (query.includes('Organizations')) return Response.json({ data: organizations })
         if (query.includes('Channels')) return Response.json({ data: { channels: accounts } })

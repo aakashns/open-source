@@ -62,6 +62,8 @@ export const COMPOSER_IDS = {
 export interface ComposerProps {
   readonly values: ComposeValues
   readonly receipts?: readonly ShareReceipt[] | undefined
+  readonly bufferStatus?: { blocked: string[]; error: string | undefined } | undefined
+  readonly article?: { name: string; id: string; error: string | undefined } | undefined
   readonly channels?: readonly Destination[] | undefined
   // The post as it'd be posted now, its files served from /admin.
   readonly post: Post
@@ -130,7 +132,7 @@ export function ComposePage(props: ComposerProps): Html {
             </button>
           </div>
         </div>
-        <ComposerChannels {...props} />
+        <Destinations {...props} />
       </form>
       {props.receipts?.length ? <ShareResults id={values.id} receipts={props.receipts} /> : null}
       {published ? <DeleteDialog id={values.id} /> : null}
@@ -485,9 +487,51 @@ function DeleteDialog(props: { id: string }): Html {
   )
 }
 
+function Destinations(props: ComposerProps) {
+  let { article, bufferStatus, values } = props
+  if (!article && !bufferStatus) return null
+  let warning = (service: string, problem?: string) =>
+    problem ? (
+      <p role="alert" class="integration-warning">
+        {problem}{' '}
+        <a
+          href={urls.admin.integrations() + '?manage=' + service + '#' + service + '-heading'}
+          target="_blank"
+          rel="noopener"
+        >
+          Manage
+        </a>
+      </p>
+    ) : null
+  return (
+    <div class="buffer-list">
+      {warning('buffer', bufferStatus?.error)}
+      {warning('substack', article?.error)}
+      <ComposerChannels {...props} />
+      {article ? (
+        <div hidden={values.markdown === undefined} data-attr:hidden="!$_markdown">
+          <label class="buffer-row">
+            <Checkbox
+              name="substack"
+              value={article.id}
+              disabled={!!article.error}
+              checked={
+                !article.error && (values.substack === undefined || values.substack === article.id)
+              }
+            />
+            <BufferAccount service="substack-article" name={article.name} />
+          </label>
+          <p class="muted article-delivery">All subscribers · Email and app inbox</p>
+        </div>
+      ) : null}
+    </div>
+  )
+}
+
 // Only uploads replace this part of the form. Disabled controls aren't submitted, so keep
 // their preference separately until they become eligible again.
-export function ComposerChannels({ channels, values }: ComposerProps): Html {
+export function ComposerChannels({ channels, values, bufferStatus }: ComposerProps): Html {
+  let blocked = bufferStatus?.blocked ?? values.buffer?.blocked ?? []
   if (!channels?.length) return <div id={COMPOSER_IDS.channels} hidden />
   return (
     <div
@@ -497,8 +541,12 @@ export function ComposerChannels({ channels, values }: ComposerProps): Html {
       class="buffer-list"
       data-attr:inert="$_uploading"
     >
+      {blocked.map((id) => (
+        <input type="hidden" name="buffer_blocked" value={id} />
+      ))}
       {channels.map(({ channel, reason }) => {
         let { id } = channel
+        if (blocked.includes(id)) reason = reason ?? 'Check Buffer in Integrations'
         let selected =
           !values.buffer ||
           values.buffer.selected.includes(id) ||
@@ -516,7 +564,14 @@ export function ComposerChannels({ channels, values }: ComposerProps): Html {
             {reason && selected ? <input type="hidden" name="buffer_remember" value={id} /> : null}
           </label>
         )
-        return reason ? <Tooltip label={reason}>{row}</Tooltip> : row
+        let choice = reason ? <Tooltip label={reason}>{row}</Tooltip> : row
+        return channel.service === 'substack' ? (
+          <div hidden={values.markdown !== undefined} data-attr:hidden="$_markdown">
+            {choice}
+          </div>
+        ) : (
+          choice
+        )
       })}
     </div>
   )
@@ -539,7 +594,7 @@ export function ShareResults({
       data-src={urls.admin.bufferReceipts(id)}
       {...(pending ? { 'data-init__delay.1500ms': '@get(el.dataset.src)' } : {})}
     >
-      <strong>Buffer delivery</strong>
+      <strong>Cross-post delivery</strong>
       {receipts.map((row) => (
         <div class="buffer-row">
           <BufferAccount {...row} />

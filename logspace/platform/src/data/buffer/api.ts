@@ -11,7 +11,7 @@ export class BufferFailure extends Schema.TaggedError<BufferFailure>()('BufferFa
   uncertain: Schema.optionalKey(Schema.Boolean),
 }) {}
 
-const denied = 'Check your Buffer API key and its account, post and asset permissions.'
+const denied = 'Check your Buffer API key and permissions.'
 const limited = 'Buffer’s rate limit was reached. Try again later.'
 const failure = (message: string) => new BufferFailure({ message })
 const uncertain = (message: string) =>
@@ -98,27 +98,32 @@ export function bufferApi(client: HttpClient.HttpClient, key: string) {
       }),
     )
 
+  const listChannels = (orgs: readonly { id: string }[]) =>
+    Effect.gen(function* () {
+      let found = new Map<string, BufferChannel>()
+      for (let { id } of orgs) {
+        let result = yield* request(
+          `query Channels($id: OrganizationId!) {
+        channels(input: {organizationId: $id}) {
+          id organizationId name service type isLocked isDisconnected
+          metadata { ... on TwitterMetadata { subscriptionType } }
+        }
+      }`,
+          { id },
+          channels,
+        )
+        for (let channel of result.channels) found.set(channel.id, channel)
+      }
+      return [...found.values()]
+    })
+
   const discover = Effect.gen(function* () {
     let { account } = yield* request(
       'query Organizations { account { organizations { id } } }',
       {},
       organizations,
     )
-    let found = new Map<string, BufferChannel>()
-    for (let { id } of account.organizations) {
-      let result = yield* request(
-        `query Channels($id: OrganizationId!) {
-        channels(input: {organizationId: $id}) {
-          id organizationId name service type isLocked isDisconnected
-          metadata { ... on TwitterMetadata { subscriptionType } }
-        }
-      }`,
-        { id },
-        channels,
-      )
-      for (let channel of result.channels) found.set(channel.id, channel)
-    }
-    return [...found.values()]
+    return yield* listChannels(account.organizations)
   })
 
   // The URL inputs on createPost are deprecated. Buffer fetches the original file itself.
@@ -243,5 +248,5 @@ export function bufferApi(client: HttpClient.HttpClient, key: string) {
     return outcome(response.post)
   })
 
-  return { discover, prepare, publish, delivery }
+  return { discover, listChannels, prepare, publish, delivery }
 }

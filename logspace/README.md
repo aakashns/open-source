@@ -38,7 +38,17 @@ Keep images beside your local Markdown file. LogSpace serves them at `/posts/<id
 3. In **New Post**, review the checked destinations before selecting **Post**. Instagram needs a photo or video. Buffer fetches attachments from your public site, so make sure the site URL in **Branding** is reachable from the internet.
 4. When Buffer confirms delivery and provides a link, everyone can open the social post from the icon beside the timestamp on the LogSpace post page. Check per-channel results under **Admin → Posts → Edit Post**. If delivery is uncertain, check Buffer before posting again. Edits and deletions in LogSpace leave social posts alone.
 
+Opening **New Post** checks the Buffer key and saved channels. **Manage** opens the integration in a new tab. After reconnecting, reopen the composer to check again. Markdown articles share a title and link on X. Substack Notes is for short posts and media only.
+
 LogSpace encrypts the saved key with your session secret. **Disconnect** removes it from LogSpace. You can also revoke it in Buffer.
+
+### Publish Markdown articles to Substack
+
+In **Admin → Integrations → Substack**, enter just the value of your `substack.sid` or `connect.sid` browser cookie. LogSpace looks up the account’s primary publication and shows its subdomain. You need admin access. This unofficial integration uses your signed-in session and can break if Substack changes its editor. Treat the cookie like a password. LogSpace encrypts it with your session secret. **Disconnect** removes the saved copy.
+
+In **New Post**, switch to **Markdown**. With **Substack** checked, **Post** publishes the full article and requests email and app inbox delivery to **all Substack subscribers**. Anyone also subscribed to LogSpace can receive both emails. The first heading becomes the title. LogSpace uploads inline images to Substack (up to 10 MB each) and converts tables to text rows.
+
+The composer checks the session when it opens. If it has expired, use **Manage** to replace the cookie. Check delivery under **Edit Post**. Edits do not resend, and deleting a LogSpace post leaves Substack unchanged. If delivery is uncertain, check Substack before publishing again.
 
 ## Updates and backups
 

@@ -361,3 +361,20 @@
     padding: 1.5rem 1rem;
   }
 }
+
+@layer components {
+  .integration-warning {
+    display: flex;
+    justify-content: space-between;
+    gap: 0.5rem;
+    color: var(--destructive);
+    & a {
+      color: var(--foreground);
+      text-decoration: underline;
+    }
+  }
+  .article-delivery {
+    font-size: 0.8125rem;
+    margin-inline-start: 1.5rem;
+  }
+}
