@@ -31,7 +31,7 @@ final class Setup {
         var explanation: String {
             switch self {
             case .microphone: "Murmur records your voice only when you start dictation."
-            case .accessibility: "Murmur uses ⌘V to paste your transcript.\nShift + Fn also presses Return."
+            case .accessibility: "Fn pastes your transcript and presses Return.\nShift + Fn pastes without pressing Return."
             case .input: "This Mac needs separate permission for Murmur to detect Fn and Escape across apps."
             }
         }
@@ -229,8 +229,9 @@ struct ControlPanel: View {
                 Button(action: toggle) {
                     HStack {
                         Image(systemName: setup.activity == .recording ? "stop.fill" : "mic.fill")
-                        Text(setup.activity == .recording ? "Stop and transcribe" : "Start dictation")
+                        Text(setup.activity == .recording ? "Stop and paste" : "Start dictation")
                         Spacer()
+                        if setup.activity == .recording { keycap("Shift", inverted: true) }
                         keycap(inverted: true)
                     }
                 }.buttonStyle(PrimaryButton())
@@ -238,8 +239,8 @@ struct ControlPanel: View {
                     Button("Discard recording  ·  Esc", action: discard)
                 } else {
                     VStack(spacing: 9) {
-                        shortcut("Stop and paste")
-                        shortcut("Paste and press Return", shift: true)
+                        shortcut("Paste and press Return")
+                        shortcut("Paste only", shift: true)
                     }
                 }
             } else if !setup.connected {
@@ -361,7 +362,7 @@ struct ControlPanel: View {
             if shift { keycap("Shift") }
             keycap()
         }.padding(.horizontal, 6)
-            .help(shift ? "Hold Shift and tap Fn to finish and press Return after pasting." : "Tap once when you finish speaking.")
+            .help(shift ? "Hold Shift and tap Fn to paste without submitting." : "Tap Fn to paste and press Return. This can send a message.")
     }
 
     private func row(_ name: String, icon: String, @ViewBuilder detail: () -> some View) -> some View {

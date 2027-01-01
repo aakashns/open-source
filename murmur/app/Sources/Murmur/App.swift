@@ -201,7 +201,8 @@ final class App: NSObject, NSApplicationDelegate, NSWindowDelegate {
         if NSWorkspace.shared.frontmostApplication == .current {
             destination?.activate(options: [])
         }
-        toggle()
+        if let recorder { stop(recorder) }
+        else { startRecording() }
     }
 
     private func showEditor() {
@@ -256,22 +257,19 @@ final class App: NSObject, NSApplicationDelegate, NSWindowDelegate {
         item.button?.toolTip = recorder != nil ? "Stop and Transcribe" : (upload != nil ? "Transcribing…" : "Murmur")
     }
 
-    private func fnTapped(_ action: DictationShortcut) {
-        guard editor == nil, guide == nil, upload == nil else { return }
+    private func fnTapped(_ shortcut: DictationShortcut) {
+        guard editor == nil, guide == nil, upload == nil,
+              let action = shortcut.action(isRecording: recorder != nil) else { return }
         if panel.isShown && setup.ready { panel.performClose(nil) }
         switch action {
-        case .toggle: toggle()
-        case .pasteAndReturn:
-            if let recorder { stop(recorder, submit: true) }
+        case .start: startRecording()
+        case .stop(let submit):
+            if let recorder { stop(recorder, submit: submit) }
         }
     }
 
-    private func toggle() {
-        guard upload == nil else { return }
-        if let recorder {
-            stop(recorder)
-            return
-        }
+    private func startRecording() {
+        guard upload == nil, recorder == nil else { return }
         setup.refresh()
         guard setup.ready else {
             showPanel()

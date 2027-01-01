@@ -38,8 +38,8 @@ function draw() {
   if (t < 0.34) phase("start", "Tap Fn to start recording")
   else if (t < 0.48) phase("down", "Fn pressed")
   else if (t < 3.49) phase("record", "Recording the example…")
-  else if (t < 3.63) phase("stop", "Tap Fn again to finish")
-  else phase("process", "Transcribing…")
+  else if (t < 3.63) phase("stop", "Tap Fn again to paste and press Return")
+  else phase("process", "Transcribing and submitting…")
 
   if (t >= 0.48 && t < 3.63) {
     timer.textContent = "0:0" + Math.floor(t - 0.48)
@@ -70,7 +70,7 @@ function finish(message) {
 clip.addEventListener("error", () => {
   if (activeRun) finish("Audio unavailable · Try playing the demo again")
 })
-clip.addEventListener("ended", () => finish("Pasted at the cursor · “I’ll bring coffee and a couple of croissants.”"))
+clip.addEventListener("ended", () => finish("Pasted and pressed Return · “I’ll bring coffee and a couple of croissants.”"))
 button.hidden = false
 button.addEventListener("click", async () => {
   if (activeRun) {
