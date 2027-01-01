@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Screen Timer for Mac</title>
+  <title>Screentimer for Mac</title>
   <meta name="description" content="See how long your Mac display has been on today with a click-through timer in any corner of the screen or in your menu bar.">
   <link rel="canonical" href="https://screentimer.aak.sh/">
   <link rel="icon" href="/icon.png">
@@ -11,7 +11,7 @@
   <link rel="stylesheet" href="/style.css">
   <meta property="og:type" content="website">
   <meta property="og:url" content="https://screentimer.aak.sh/">
-  <meta property="og:title" content="Screen Timer for Mac">
+  <meta property="og:title" content="Screentimer for Mac">
   <meta property="og:description" content="See how long your Mac display has been on today with a click-through timer in any corner of the screen or in your menu bar.">
   <meta property="og:image" content="https://screentimer.aak.sh/social.jpg">
   <meta name="twitter:card" content="summary_large_image">
@@ -19,24 +19,24 @@
 <body>
 <main>
   <nav>
-    <a href="/"><img src="/icon.png" alt="">Screen Timer</a>
+    <a href="/"><img src="/icon.png" alt="">Screentimer</a>
     <a href="/#support">Support</a>
     <a href="/privacy/">Privacy</a>
   </nav>
-  <img class="hero" src="/social.jpg" alt="Screen Timer showing 02:18 in the upper right corner" width="1200" style="height:auto">
-  <h1>Screen Timer for Mac</h1>
+  <img class="hero" src="/social.jpg" alt="Screentimer showing 02:18 in the upper right corner" width="1200" style="height:auto">
+  <h1>Screentimer for Mac</h1>
   <p class="lede">Keep an eye on how long your screen has been on today. The timer fades when you move the pointer over it, so you can click right through.</p>
   <p>Free and open source. Requires macOS 13 or later.</p>
   <h2>Make it fit your desktop</h2>
   <p>Click the display icon in your menu bar to choose a corner, size and transparency. Turn off Show Overlay to move the timer into the menu bar. The overlay follows you across Spaces and full-screen apps.</p>
   <h2>What counts as screen time?</h2>
-  <p>Screen Timer counts hours and minutes while the main display is awake, even when you step away. It pauses during display sleep and starts a new total at local midnight.</p>
+  <p>Screentimer counts hours and minutes while the main display is awake, even when you step away. It pauses during display sleep and starts a new total at local midnight.</p>
   <p>The sandboxed Mac App Store version counts while it runs. Choose Open at Login to start counting when you sign in. It can’t count time before launch or while the app is closed.</p>
   <h2 id="support">Support</h2>
-  <p>Look for the display icon in the menu bar. Screen Timer has no Dock icon. A new timer reads 00:00 until the first minute passes. To stop counting, choose Quit Screen Timer.</p>
+  <p>Look for the display icon in the menu bar. Screentimer has no Dock icon. A new timer reads 00:00 until the first minute passes. To stop counting, choose Quit Screentimer.</p>
   <p>For help, email <a href="mailto:hi@aak.sh">hi@aak.sh</a> with your macOS version and what happened.</p>
   <h2>Build from source</h2>
-  <p>The standalone installer uses the Swift command line tools. It replaces any existing Screen Timer in Applications, registers a login item and can include earlier display activity from the system power log.</p>
+  <p>The standalone installer uses the Swift command line tools. It replaces the standalone <code>Screen Timer.app</code> in Applications, registers a login item and can include earlier display activity from the system power log.</p>
   <pre><code>git clone https://github.com/aakashns/open-source.git
 cd open-source/screentimer
 ./install.sh</code></pre>

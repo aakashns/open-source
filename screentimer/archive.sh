@@ -12,6 +12,6 @@ fi
 xcodebuild -quiet -project ScreenTimer.xcodeproj -scheme ScreenTimer -configuration Release \
     -destination 'generic/platform=macOS' -archivePath "$archive" \
     -derivedDataPath "$PWD/build/Xcode" "${options[@]}" archive
-app="$archive/Products/Applications/Screen Timer.app"
+app="$archive/Products/Applications/Screentimer.app"
 codesign --verify --strict "$app"
 echo "$app"

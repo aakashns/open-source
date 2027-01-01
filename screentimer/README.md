@@ -1,10 +1,10 @@
-# Screen Timer
+# Screentimer
 
 See how long your Mac’s screen has been on today. A translucent timer sits in the corner of your choice, lets clicks pass through, and fades when you move the pointer over it.
 
 Website: [screentimer.aak.sh](https://screentimer.aak.sh/)
 
-<img width="701" alt="Screen Timer showing 01:24 over a terminal window" src="docs/overlay.png">
+<img width="701" alt="Screentimer showing 01:24 over a terminal window" src="docs/overlay.png">
 
 ## Requirements
 
@@ -51,6 +51,8 @@ build/StoreScreenshot
 
 ## Standalone install
 
+The standalone build retains the original `Screen Timer.app` filename for existing installs and login items.
+
 ```sh
 ./install.sh
 ```
@@ -85,7 +87,7 @@ silently on ad-hoc signed builds.
 
 ## Usage
 
-<img width="701" alt="Screen Timer’s Position menu with Bottom Right selected" src="docs/menu.png">
+<img width="701" alt="Screentimer’s Position menu with Bottom Right selected" src="docs/menu.png">
 
 The menu bar item opens a menu with:
 
@@ -96,7 +98,7 @@ The menu bar item opens a menu with:
 - **Position**, a submenu for the four screen corners.
 - **Size**: small, medium, or large, as 6%, 10%, or 15% of the screen height.
 - **Transparency**: low, medium, or high, as 0.70, 0.45, or 0.25 opacity.
-- **Quit Screen Timer**.
+- **Quit Screentimer**.
 
 The app has no Dock icon (`LSUIElement`). The overlay's on/off state, corner,
 size, and transparency are stored in `UserDefaults` and restored on launch.
