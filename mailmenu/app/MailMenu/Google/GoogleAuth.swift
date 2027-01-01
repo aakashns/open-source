@@ -67,9 +67,9 @@ final class GoogleAuth: NSObject {
     private var session: ASWebAuthenticationSession?
 
     func signIn(config: GoogleOAuthConfig, scopes: [String]) async throws -> GoogleTokens {
-        let verifier = Self.randomURLSafeString()
+        let verifier = try Self.randomURLSafeString()
         let challenge = Data(SHA256.hash(data: Data(verifier.utf8))).base64URLEncodedString()
-        let state = Self.randomURLSafeString()
+        let state = try Self.randomURLSafeString()
 
         var components = URLComponents(url: Self.authorizationEndpoint, resolvingAgainstBaseURL: false)!
         components.queryItems = [
@@ -82,7 +82,7 @@ final class GoogleAuth: NSObject {
             URLQueryItem(name: "state", value: state),
             // Always show the account chooser, so adding a second account doesn't
             // silently reuse the account the browser is already signed into.
-            URLQueryItem(name: "prompt", value: "select_account"),
+            URLQueryItem(name: "prompt", value: "select_account consent"),
         ]
 
         let callbackURL = try await authenticate(url: components.url!, callbackScheme: config.redirectScheme)
@@ -131,7 +131,9 @@ final class GoogleAuth: NSObject {
             session.presentationContextProvider = self
             self.session = session
             NSApp.activate()
-            session.start()
+            if !session.start() {
+                continuation.resume(throwing: GoogleAuthError.tokenRequestFailed("Could not open the browser."))
+            }
         }
     }
 
@@ -159,9 +161,11 @@ final class GoogleAuth: NSObject {
         )
     }
 
-    private static func randomURLSafeString() -> String {
+    private static func randomURLSafeString() throws -> String {
         var bytes = [UInt8](repeating: 0, count: 32)
-        _ = SecRandomCopyBytes(kSecRandomDefault, bytes.count, &bytes)
+        guard SecRandomCopyBytes(kSecRandomDefault, bytes.count, &bytes) == errSecSuccess else {
+            throw GoogleAuthError.tokenRequestFailed("Unable to start a secure sign-in.")
+        }
         return Data(bytes).base64URLEncodedString()
     }
 }

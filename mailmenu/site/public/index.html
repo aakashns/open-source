@@ -1,57 +1,44 @@
 <!doctype html>
 <html lang="en">
 <head>
-<meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
-<title>MailMenu — unread email and calendar in your macOS menu bar</title>
-<meta name="description" content="A macOS menu bar app to track unread email and upcoming calendar events across multiple Google accounts. Private: your data never leaves your Mac.">
-<style>
-  :root { color-scheme: dark; --fg: #f5f5f7; --muted: #a1a1a6; --bg: #000; --card: #111113; --line: #2c2c2e; --accent: #4c8dff; }
-  * { box-sizing: border-box; }
-  body { margin: 0; font: 17px/1.55 -apple-system, BlinkMacSystemFont, "Segoe UI", system-ui, sans-serif; color: var(--fg); background: var(--bg); }
-  main { max-width: 760px; margin: 0 auto; padding: 64px 24px 48px; }
-  h1 { font-size: clamp(34px, 6vw, 48px); line-height: 1.1; margin: 0 0 12px; letter-spacing: -.02em; }
-  .lede { font-size: 20px; color: var(--muted); margin: 0 0 28px; }
-  .shot { display: block; width: 100%; height: auto; margin: 40px 0 8px; border-radius: 12px; border: 1px solid var(--line); }
-  h2 { font-size: 22px; margin: 40px 0 12px; }
-  ul, ol { padding-left: 20px; } li { margin: 6px 0; }
-  pre { background: var(--card); border: 1px solid var(--line); border-radius: 10px; padding: 16px; overflow-x: auto; font-size: 14px; }
-  code { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; }
-  a { color: var(--accent); }
-  .btn { display: inline-block; padding: 10px 18px; border-radius: 999px; background: var(--fg); color: var(--bg); text-decoration: none; font-weight: 600; }
-  footer { margin-top: 56px; padding-top: 20px; border-top: 1px solid var(--line); color: var(--muted); font-size: 14px; }
-</style>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>MailMenu for Mac — Gmail and Google Calendar in the menu bar</title>
+  <meta name="description" content="Preview Gmail messages, manage multiple inboxes and join meetings from your Mac menu bar. Try the sample inbox without signing in.">
+  <link rel="canonical" href="https://mailmenu.aak.sh/">
+  <link rel="icon" href="/icon.png">
+  <link rel="apple-touch-icon" href="/icon.png">
+  <link rel="stylesheet" href="/style.css">
+  <meta property="og:type" content="website">
+  <meta property="og:url" content="https://mailmenu.aak.sh/">
+  <meta property="og:title" content="MailMenu for Mac — Gmail and Google Calendar in the menu bar">
+  <meta property="og:description" content="Preview Gmail messages, manage multiple inboxes and join meetings from your Mac menu bar. Try the sample inbox without signing in.">
+  <meta property="og:image" content="https://mailmenu.aak.sh/social.jpg">
+  <meta name="twitter:card" content="summary_large_image">
 </head>
 <body>
 <main>
-  <h1>MailMenu</h1>
-  <p class="lede">A macOS menu bar app to track unread email and upcoming calendar events, across all your Google accounts.</p>
-  <a class="btn" href="https://github.com/aakashns/aak.sh/tree/main/mailmenu">View source on GitHub</a>
-
-  <img class="shot" src="screenshot.jpg" width="1578" height="1182" alt="MailMenu showing unread mail and upcoming events for two accounts, with an email preview on hover">
-
-  <h2>Features</h2>
-  <ul>
-    <li>Unread count in the menu bar, across multiple Google accounts.</li>
-    <li>Unread or all inbox mail, with collapsible accounts.</li>
-    <li>Text preview of an email on hover; click to open it in the browser.</li>
-    <li>Archive, unsubscribe, or block and report spam in one click.</li>
-    <li>Upcoming calendar events for the next 24 hours.</li>
-    <li>Join video calls on Meet, Zoom and more with one click.</li>
-    <li>Opens at login and refreshes every 2 minutes.</li>
-    <li>Private: no servers, and your data never leaves your Mac.</li>
-  </ul>
-
-  <h2>Install</h2>
-  <p>There's no prebuilt download yet. You build MailMenu with macOS 14+, Xcode 16+ and your own Google OAuth client ID. The <a href="https://github.com/aakashns/aak.sh/tree/main/mailmenu#prerequisites">README</a> walks through creating one.</p>
-<pre><code>git clone https://github.com/aakashns/aak.sh.git
-cd aak.sh/mailmenu
-cp app/Config/Local.xcconfig.example app/Config/Local.xcconfig
-# set GOOGLE_CLIENT_ID in app/Config/Local.xcconfig
-scripts/install.sh</code></pre>
-  <p>This builds a release copy, installs it to <code>/Applications</code> and launches it. Re-run it to update.</p>
-
-  <footer>Open source by <a href="https://github.com/aakashns">aakashns</a>. MIT licensed.</footer>
+  <nav>
+    <a href="/"><img src="/icon.png" alt="">MailMenu</a>
+    <a href="/#support">Support</a>
+    <a href="/privacy/">Privacy</a>
+  </nav>
+  <img class="hero" src="/social.jpg" alt="MailMenu showing sample messages and calendar events" width="1200" style="height:auto">
+  <h1>MailMenu for Mac</h1>
+  <p class="lede">See unread messages across your Gmail accounts and the next 24 hours of Google Calendar in one menu.</p>
+  <p>Free and open source for macOS 14 and later. Choose <strong>Explore sample inbox</strong> to try it without signing in.</p>
+  <h2>Read, reply and get to your meeting</h2>
+  <p>Click the envelope in the menu bar. Hover over a message to preview it, or click to open the conversation in Gmail. Archive, snooze or move mail to the trash from the same row. Click a calendar event to join a call or open it in Google Calendar.</p>
+  <h2>How MailMenu uses Google data</h2>
+  <p>Choose Continue with Google to connect your account. MailMenu reads your inbox and labels to display messages and unread counts. It needs permission to modify mail to perform actions you request, and access to basic Gmail settings to create a filter when you block a sender. Read-only Calendar access lets it show events and meeting links from your primary calendar.</p>
+  <p>Your Mac connects directly to Google. MailMenu has no mail server or analytics. Read the <a href="/privacy/">privacy policy</a> for details on storage, sharing and deletion.</p>
+  <h2 id="support">Support</h2>
+  <p>Use the plus button to add another account. The gear menu includes Open at Login and the privacy policy. The arrow beside each account signs it out. If you declined a permission, sign in again and grant the access needed for that feature.</p>
+  <p>MailMenu refreshes every two minutes and when you open the menu. Leave it running to return snoozed messages to your inbox on time.</p>
+  <p>For help, email <a href="mailto:hi@aak.sh">hi@aak.sh</a> with your macOS version and the behavior you saw. Please leave out private messages, calendar details and credentials.</p>
+  <h2>Build from source</h2>
+  <p>The <a href="https://github.com/aakashns/open-source/tree/main/mailmenu">installation guide</a> explains how to build with your own Google OAuth client or run the sample inbox in Xcode.</p>
+  <footer>© Aakash N S <a href="https://github.com/aakashns/open-source/tree/main/mailmenu">Source on GitHub</a> <a href="/privacy/">Privacy policy</a></footer>
 </main>
 </body>
 </html>

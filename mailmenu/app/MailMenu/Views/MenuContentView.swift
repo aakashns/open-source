@@ -1,15 +1,38 @@
 import SwiftUI
+import ServiceManagement
 
 /// The panel shown when clicking the menu bar icon.
 struct MenuContentView: View {
     @Environment(AppModel.self) private var model
 
+    @State private var sample: AppModel?
+
     var body: some View {
+        if let sample {
+            VStack(spacing: 0) {
+                HStack {
+                    Text("Sample inbox").font(.headline)
+                    Spacer()
+                    Button("Exit Demo") { self.sample = nil }
+                }.padding(10)
+                Divider()
+                content(sample).environment(sample)
+            }.frame(width: 360)
+        } else {
+            content(model)
+        }
+    }
+
+    private func content(_ model: AppModel) -> some View {
         VStack(spacing: 0) {
             if model.oauthConfig == nil {
                 NotConfiguredView()
             } else if model.accounts.isEmpty {
                 SignInView()
+                if !model.isDemo {
+                    Button("Explore sample inbox") { sample = AppModel(isDemo: true) }
+                        .disabled(model.isSigningIn).padding(.bottom, 12)
+                }
             } else {
                 MainListView()
             }
@@ -33,17 +56,22 @@ private struct SignInView: View {
             Image(systemName: "envelope")
                 .font(.system(size: 32))
                 .foregroundStyle(.secondary)
-            Text("Sign in to see your unread mail")
+            Text(model.isDemo ? "Try a sample account" : "Connect Gmail and Google Calendar")
                 .foregroundStyle(.secondary)
             Button {
                 Task { await model.addAccount() }
             } label: {
-                Text("Continue with Google")
+                Text(model.isDemo ? "Add sample account" : "Continue with Google")
                     .frame(maxWidth: .infinity)
             }
             .controlSize(.large)
             .buttonStyle(.borderedProminent)
-            .disabled(model.isSigningIn)
+            .disabled(model.isSigningIn || model.storageUnavailable)
+            if !model.isDemo {
+                Text("Read and manage mail, create filters when you block senders, and view upcoming events.")
+                    .font(.caption).foregroundStyle(.secondary).multilineTextAlignment(.center)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
         }
         .padding(20)
     }
@@ -315,6 +343,36 @@ private struct FooterView: View {
                 .disabled(model.isSigningIn)
                 .help("Add account")
             }
+            Menu {
+                if !model.isDemo {
+                    let service = SMAppService.mainApp
+                    Button {
+                        do {
+                            switch service.status {
+                            case .enabled: try service.unregister()
+                            case .requiresApproval: SMAppService.openSystemSettingsLoginItems()
+                            default:
+                                try service.register()
+                                if service.status == .requiresApproval { SMAppService.openSystemSettingsLoginItems() }
+                            }
+                        } catch { model.errorMessage = error.localizedDescription }
+                    } label: {
+                        if service.status == .enabled {
+                            Label("Open at Login", systemImage: "checkmark")
+                        } else {
+                            Text(service.status == .requiresApproval ? "Approve Open at Login…" : "Open at Login")
+                        }
+                    }
+                }
+                Link("Privacy Policy", destination: URL(string: "https://mailmenu.aak.sh/privacy/")!)
+                Link("Help and Support", destination: URL(string: "https://mailmenu.aak.sh/#support")!)
+            } label: {
+                Image(systemName: "gearshape")
+            }
+            .menuStyle(.borderlessButton)
+            .menuIndicator(.hidden)
+            .fixedSize()
+            .help("Settings and privacy")
             Button { NSApp.terminate(nil) } label: {
                 Image(systemName: "power")
             }

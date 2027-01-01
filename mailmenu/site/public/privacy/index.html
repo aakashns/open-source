@@ -1,0 +1,42 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>MailMenu privacy policy</title>
+  <meta name="description" content="How MailMenu uses Gmail and Calendar, stores credentials on your Mac and lets you disconnect Google accounts.">
+  <link rel="canonical" href="https://mailmenu.aak.sh/privacy/">
+  <link rel="icon" href="/icon.png">
+  <link rel="apple-touch-icon" href="/icon.png">
+  <link rel="stylesheet" href="/style.css">
+  <meta property="og:type" content="website">
+  <meta property="og:url" content="https://mailmenu.aak.sh/privacy/">
+  <meta property="og:title" content="MailMenu privacy policy">
+  <meta property="og:description" content="How MailMenu uses Gmail and Calendar, stores credentials on your Mac and lets you disconnect Google accounts.">
+  <meta property="og:image" content="https://mailmenu.aak.sh/social.jpg">
+  <meta name="twitter:card" content="summary_large_image">
+</head>
+<body>
+<main>
+  <nav>
+    <a href="/"><img src="/icon.png" alt="">MailMenu</a>
+    <a href="/#support">Support</a>
+    <a href="/privacy/">Privacy</a>
+  </nav>
+  <h1>MailMenu privacy policy</h1>
+  <p class="lede">MailMenu connects your Mac directly to Google. The developer does not receive your Google credentials, messages or calendar events.</p>
+  <h2>Data access and use</h2>
+  <p>MailMenu uses your Google account email address to identify your inbox. It requests Gmail access to show labels, counts, senders, subjects and message previews and to archive, snooze, trash or report conversations as spam at your request. It requests basic Gmail settings access to create a filter that moves future mail from a blocked sender to the trash. You can delete the filter in Gmail settings.</p>
+  <p>Read-only Google Calendar access displays upcoming events, times and meeting links. MailMenu checks event descriptions and locations for video links and invitation responses to hide declined events. It does not change your calendar.</p>
+  <h2>Storage and deletion</h2>
+  <p>Google handles sign-in. MailMenu stores account addresses and refresh tokens in the macOS Keychain. It holds messages, previews, event details and short-lived access tokens in memory. Quitting clears that memory. The app stores snoozed conversation identifiers and due times by email address in local preferences so snoozes can resume after you reconnect. These entries are removed as snoozes complete.</p>
+  <p>Click the sign-out button next to an account to remove its saved credentials from MailMenu. You can also <a href="https://myaccount.google.com/connections">revoke access in your Google Account</a>. Remove MailMenu’s local preferences to clear remaining snooze data. Archive, trash, labels and filter changes remain in Gmail until you change them there. Return any pending snoozes to the inbox in Gmail before disconnecting.</p>
+  <h2>Sharing and security</h2>
+  <p>MailMenu uses encrypted HTTPS connections to Google. Selecting Unsubscribe may send a request directly to the sender’s unsubscribe service, open its website or open a draft in Gmail. Opening a meeting, message or event hands its link to your browser or the relevant app. Those services apply their own policies.</p>
+  <p>MailMenu does not sell Google data or use it for advertising, analytics or AI training. MailMenu’s use and transfer of information received from Google APIs adheres to the <a href="https://developers.google.com/terms/api-services-user-data-policy">Google API Services User Data Policy</a>, including the Limited Use requirements.</p>
+  <h2>Website and support</h2>
+  <p>Cloudflare handles website requests and routes support email. We use the details you send to answer questions and keep them only as needed to resolve your request. For help deleting local data or a support email, or for privacy questions, email <a href="mailto:hi@aak.sh">hi@aak.sh</a>.</p>
+  <footer>© Aakash N S <a href="https://github.com/aakashns/open-source/tree/main/mailmenu">Source on GitHub</a> <a href="/privacy/">Privacy policy</a></footer>
+</main>
+</body>
+</html>
