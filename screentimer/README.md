@@ -9,19 +9,47 @@ Website: [screentimer.aak.sh](https://screentimer.aak.sh/)
 ## Requirements
 
 macOS 13 or later, and a Swift toolchain (Xcode or the Command Line Tools:
-`xcode-select --install`). There is no Xcode project; `build.sh` calls `swiftc`
-directly and assembles the app bundle.
+`xcode-select --install`). The standalone build uses `swiftc` directly.
+The sandboxed Mac App Store build requires Xcode 26.
 
 ## Build
 
 ```sh
-git clone https://github.com/aakashns/aak.sh.git
-cd aak.sh/screentimer
+git clone https://github.com/aakashns/open-source.git
+cd open-source/screentimer
 ./build.sh
 open "build/Screen Timer.app"
 ```
 
-## Install
+## Mac App Store
+
+The Xcode target uses a separate identifier (`sh.aak.screentimer`) and sandbox.
+It counts only while running and has its own local settings and daily totals.
+Choose **Open at Login** from the menu bar to start automatically. **Privacy
+Policy** opens [the policy](https://screentimer.aak.sh/privacy/) in your browser.
+There is no account, tracking SDK or network entitlement.
+
+Run `./archive.sh` for an ad hoc archive. To sign and export for distribution,
+use your Xcode team and a bundle ID registered to it. Increment the build
+number in ScreenTimer.xcconfig before another upload.
+
+```sh
+DEVELOPMENT_TEAM=YOUR_TEAM_ID ./archive.sh
+xcodebuild -exportArchive -archivePath build/ScreenTimer.xcarchive \
+  -exportOptionsPlist ExportOptions.plist -exportPath build/Store -allowProvisioningUpdates
+```
+
+To test the sandboxed timer and render a Mac screenshot with sample data, run
+
+```sh
+mkdir -p build
+swiftc -D APP_STORE Sources/ScreenTimeTracker.swift Tests/TrackerCheck.swift -o build/TrackerCheck
+build/TrackerCheck
+swiftc Sources/Overlay.swift Scripts/StoreScreenshot.swift -o build/StoreScreenshot
+build/StoreScreenshot
+```
+
+## Standalone install
 
 ```sh
 ./install.sh
@@ -52,7 +80,7 @@ osascript -e 'tell application "System Events" to get the name of every login it
 osascript -e 'tell application "System Events" to delete login item "Screen Timer"'
 ```
 
-`SMAppService` is not used, because it requires a signed bundle and fails
+The standalone installer does not use `SMAppService`, because it requires a signed bundle and fails
 silently on ad-hoc signed builds.
 
 ## Usage
@@ -75,7 +103,7 @@ size, and transparency are stored in `UserDefaults` and restored on launch.
 
 ## How the time is measured
 
-Two sources, in `Sources/ScreenTimeTracker.swift`. The larger of the two wins:
+The standalone build combines two sources in `Sources/ScreenTimeTracker.swift` and uses the larger total. The App Store build uses only the second source.
 
 1. `pmset -g log`, which records `Display is turned on` and `Display is turned
    off` events. Today's on-intervals are integrated from local midnight, so the

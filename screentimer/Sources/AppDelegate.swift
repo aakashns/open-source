@@ -1,4 +1,7 @@
 import AppKit
+#if APP_STORE
+import ServiceManagement
+#endif
 
 final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
 
@@ -9,7 +12,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     private let toggleItem = NSMenuItem(title: "Show Overlay", action: #selector(toggleOverlay), keyEquivalent: "")
 
     private var tickTimer: Timer?
+    #if APP_STORE
+    private let loginItem = NSMenuItem(title: "Open at Login", action: #selector(toggleLogin), keyEquivalent: "")
+    #else
     private var refreshTimer: Timer?
+    #endif
 
     /// Submenu items keyed by the raw value they select, per submenu.
     private var positionItems: [String: NSMenuItem] = [:]
@@ -45,16 +52,19 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         toggleItem.state = overlay.isEnabled ? .on : .off
         syncOptionItems()
 
+        #if !APP_STORE
         tracker.refresh()
+        #endif
         update()
 
         tickTimer = schedule(every: 1) { [weak self] in
             self?.tracker.tick()
             self?.update()
         }
+        #if !APP_STORE
         // Re-read pmset periodically so we stay correct across display sleep.
         refreshTimer = schedule(every: 60) { [weak self] in self?.tracker.refresh() }
-
+        #endif
         let workspace = NSWorkspace.shared.notificationCenter
         for name: NSNotification.Name in [NSWorkspace.didWakeNotification,
                                           NSWorkspace.screensDidWakeNotification,
@@ -99,13 +109,48 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
                                        action: #selector(setTransparency(_:)))
         menu.addItem(.separator())
 
+        #if APP_STORE
+        loginItem.target = self
+        menu.addItem(loginItem)
+        let privacy = NSMenuItem(title: "Privacy Policy…", action: #selector(openPrivacy), keyEquivalent: "")
+        privacy.target = self
+        menu.addItem(privacy)
+        menu.addItem(.separator())
+        #endif
+
         let quit = NSMenuItem(title: "Quit Screen Timer", action: #selector(NSApplication.terminate(_:)), keyEquivalent: "q")
         menu.addItem(quit)
 
         statusItem.menu = menu
     }
 
+    #if APP_STORE
+    @objc private func openPrivacy() {
+        NSWorkspace.shared.open(URL(string: "https://screentimer.aak.sh/privacy/")!)
+    }
+
+    @objc private func toggleLogin() {
+        let service = SMAppService.mainApp
+        do {
+            switch service.status {
+            case .enabled: try service.unregister()
+            case .requiresApproval: SMAppService.openSystemSettingsLoginItems()
+            default:
+                try service.register()
+                if service.status == .requiresApproval { SMAppService.openSystemSettingsLoginItems() }
+            }
+        } catch {
+            NSAlert(error: error).runModal()
+        }
+    }
+    #endif
+
     func menuNeedsUpdate(_ menu: NSMenu) {
+        #if APP_STORE
+        let status = SMAppService.mainApp.status
+        loginItem.state = status == .enabled ? .on : .off
+        loginItem.title = status == .requiresApproval ? "Approve Open at Login…" : "Open at Login"
+        #endif
         update()
     }
 
@@ -171,7 +216,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
 
     @objc private func powerStateChanged() {
         tracker.save()
+        #if !APP_STORE
         tracker.refresh()
+        #endif
         update()
     }
 
