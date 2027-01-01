@@ -3,15 +3,16 @@ import CoreGraphics
 
 /// Tracks how long the display has been on today.
 ///
-/// Two sources are combined and the larger one wins:
+/// Outside the App Store, two sources are combined and the larger one wins:
 ///  1. `pmset -g log`, which records "Display is turned on/off" events and so
 ///     covers time before this app was launched.
 ///  2. Live accumulation while the app runs, persisted per day in UserDefaults,
 ///     which covers the case where pmset's log has been rotated away.
 final class ScreenTimeTracker {
 
-    private let defaults = UserDefaults.standard
+    private let defaults: UserDefaults
     private let storeKey = "dailyScreenSeconds"
+    #if !APP_STORE
     private let queue = DispatchQueue(label: "com.aakashns.screentimer.pmset", qos: .utility)
 
     /// On-time today accumulated up to `pmsetAsOf`, per pmset's log.
@@ -19,23 +20,28 @@ final class ScreenTimeTracker {
     private var pmsetAsOf = Date()
     private var pmsetAvailable = false
     private var refreshing = false
+    #endif
 
     /// On-time today accumulated by this process (plus previous runs today).
     private var trackedSeconds: TimeInterval = 0
     private var dayKey: String
-    private var lastTick = Date()
+    private var lastTick: Date
     private var ticksSinceSave = 0
 
     var displayIsOn: Bool { CGDisplayIsAsleep(CGMainDisplayID()) == 0 }
 
-    init() {
-        dayKey = Self.key(for: Date())
+    init(defaults: UserDefaults = .standard, now: Date = Date()) {
+        self.defaults = defaults
+        lastTick = now
+        dayKey = Self.key(for: now)
         trackedSeconds = (defaults.dictionary(forKey: storeKey)?[dayKey] as? Double) ?? 0
-        pmsetAsOf = Calendar.current.startOfDay(for: Date())
     }
 
     /// Seconds the screen has been on since midnight.
     var secondsToday: TimeInterval {
+        #if APP_STORE
+        return trackedSeconds
+        #else
         let now = Date()
         let startOfDay = Calendar.current.startOfDay(for: now)
         var fromPmset: TimeInterval = 0
@@ -44,6 +50,7 @@ final class ScreenTimeTracker {
             fromPmset = pmsetSeconds + (displayIsOn ? max(0, now.timeIntervalSince(from)) : 0)
         }
         return max(fromPmset, trackedSeconds)
+        #endif
     }
 
     var formattedToday: String {
@@ -55,31 +62,38 @@ final class ScreenTimeTracker {
 
     /// Call roughly once a second.
     func tick() {
-        let now = Date()
+        tick(now: Date(), displayIsOn: displayIsOn)
+    }
+
+    func tick(now: Date, displayIsOn: Bool) {
         let delta = now.timeIntervalSince(lastTick)
         lastTick = now
 
-        rolloverIfNeeded(now: now)
+        let changedDay = rolloverIfNeeded(now: now)
 
         // A large delta means we were suspended (system sleep, app frozen); the
         // screen was almost certainly off for most of it, so don't credit it.
         if displayIsOn, delta > 0, delta < 5 {
-            trackedSeconds += delta
+            let elapsedToday = changedDay ? now.timeIntervalSince(Calendar.current.startOfDay(for: now)) : delta
+            trackedSeconds += min(delta, elapsedToday)
         }
 
         ticksSinceSave += 1
         if ticksSinceSave >= 20 { save() }
     }
 
-    private func rolloverIfNeeded(now: Date) {
+    private func rolloverIfNeeded(now: Date) -> Bool {
         let key = Self.key(for: now)
-        guard key != dayKey else { return }
+        guard key != dayKey else { return false }
         save()
         dayKey = key
-        trackedSeconds = 0
+        trackedSeconds = (defaults.dictionary(forKey: storeKey)?[dayKey] as? Double) ?? 0
+        #if !APP_STORE
         pmsetSeconds = 0
         pmsetAsOf = Calendar.current.startOfDay(for: now)
         refresh()
+        #endif
+        return true
     }
 
     func save() {
@@ -93,6 +107,7 @@ final class ScreenTimeTracker {
         defaults.set(store, forKey: storeKey)
     }
 
+    #if !APP_STORE
     // MARK: - pmset
 
     func refresh() {
@@ -163,10 +178,12 @@ final class ScreenTimeTracker {
         return (total, isOn ? cursor : now)
     }
 
+    #endif
+
     private static func key(for date: Date) -> String {
-        let formatter = DateFormatter()
-        formatter.locale = Locale(identifier: "en_US_POSIX")
-        formatter.dateFormat = "yyyy-MM-dd"
-        return formatter.string(from: date)
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = .current
+        let parts = calendar.dateComponents([.year, .month, .day], from: date)
+        return String(format: "%04d-%02d-%02d", parts.year!, parts.month!, parts.day!)
     }
 }

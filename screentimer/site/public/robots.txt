@@ -1,0 +1,3 @@
+User-agent: *
+Allow: /
+Sitemap: https://screentimer.aak.sh/sitemap.xml
