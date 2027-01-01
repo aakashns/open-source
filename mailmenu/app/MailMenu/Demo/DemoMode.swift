@@ -11,21 +11,16 @@ enum DemoMode {
         || ProcessInfo.processInfo.environment["MAILMENU_DEMO"] == "1"
 
     /// Accounts signed in at launch.
-    static let initialAccounts = ["alex@example.com", "alex.personal@example.com"]
+    static let initialAccounts = ["alex@example.com", "alex@home.example"]
 
     static let oauthConfig = GoogleOAuthConfig(clientID: "demo.apps.googleusercontent.com")
 
-    /// Snooze times etc., kept apart from the real app's settings and cleared on every launch.
-    static let defaults: UserDefaults = {
-        let name = "app.mailmenu.MailMenu.demo"
-        let defaults = UserDefaults(suiteName: name)!
-        defaults.removePersistentDomain(forName: name)
-        return defaults
+    /// Only sample credentials use this isolated session. Never intercept a real sign-in.
+    static let session: URLSession = {
+        let config = URLSessionConfiguration.ephemeral
+        config.protocolClasses = [FakeGoogleServer.self]
+        return URLSession(configuration: config)
     }()
-
-    static func start() {
-        URLProtocol.registerClass(FakeGoogleServer.self)
-    }
 
     /// The refresh token for a demo account. The fake server hands out access tokens that name the account.
     nonisolated static func refreshToken(for email: String) -> String { "demo:\(email)" }

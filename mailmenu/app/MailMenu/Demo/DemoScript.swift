@@ -30,6 +30,11 @@ final class DemoScript {
         await settle()
         snapshot("open")
 
+        if ProcessInfo.processInfo.arguments.contains("--snapshot") {
+            NSApp.terminate(nil)
+            return
+        }
+
         let work = model.accounts[0]
         let first = work.visibleMessages.first!
         let deleting = Task { await model.delete(first, in: work) }

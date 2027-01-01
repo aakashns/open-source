@@ -21,6 +21,7 @@ enum GoogleAPIError: LocalizedError {
 /// Sends authorized requests to Google's REST APIs and decodes the JSON responses.
 struct GoogleAPI {
     let accessToken: String
+    private static let session = URLSession(configuration: .ephemeral)
 
     func get<T: Decodable>(_ url: URL, query: [URLQueryItem] = []) async throws -> T {
         var components = URLComponents(url: url, resolvingAgainstBaseURL: false)!
@@ -42,7 +43,8 @@ struct GoogleAPI {
         var request = request
         request.setValue("Bearer \(accessToken)", forHTTPHeaderField: "Authorization")
 
-        let (data, response) = try await URLSession.shared.data(for: request)
+        let session = accessToken.hasPrefix("demo:") ? DemoMode.session : Self.session
+        let (data, response) = try await session.data(for: request)
         let status = (response as? HTTPURLResponse)?.statusCode ?? 0
         guard status == 200 else {
             let error = (try? JSONDecoder().decode(APIErrorResponse.self, from: data))?.error

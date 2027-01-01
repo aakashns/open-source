@@ -15,8 +15,11 @@ final class AppModel {
         didSet { if mailFilter != oldValue { Task { await refreshAll() } } }
     }
 
-    let oauthConfig = DemoMode.isEnabled ? DemoMode.oauthConfig : GoogleOAuthConfig.fromBundle()
+    let isDemo: Bool
+    let oauthConfig: GoogleOAuthConfig?
+    @ObservationIgnored private var demoSnoozes: [String: [String: Date]] = [:]
 
+    private(set) var storageUnavailable = false
     private let auth = GoogleAuth()
     @ObservationIgnored private var previews: [String: String] = [:]
 
@@ -40,14 +43,25 @@ final class AppModel {
         accounts.compactMap(\.unreadCount).reduce(0, +)
     }
 
-    init() {
-        if DemoMode.isEnabled {
-            DemoMode.start()
+    init(isDemo: Bool = DemoMode.isEnabled) {
+        self.isDemo = isDemo
+        oauthConfig = isDemo ? DemoMode.oauthConfig : GoogleOAuthConfig.fromBundle()
+        if isDemo {
             accounts = DemoMode.initialAccounts.map { GoogleAccount(email: $0, refreshToken: DemoMode.refreshToken(for: $0)) }
         } else {
-            accounts = Self.loadSavedAccounts().map { GoogleAccount(email: $0.email, refreshToken: $0.refreshToken) }
+            do {
+                accounts = try Self.loadSavedAccounts().map { GoogleAccount(email: $0.email, refreshToken: $0.refreshToken) }
+            } catch {
+                storageUnavailable = true
+                errorMessage = error.localizedDescription + " Quit and reopen MailMenu to retry."
+                return
+            }
         }
-        Task { await refreshPeriodically() }
+        if isDemo {
+            Task { await refreshAll() }
+        } else {
+            Task { await refreshPeriodically() }
+        }
     }
 
     private func refreshPeriodically() async {
@@ -59,13 +73,13 @@ final class AppModel {
 
     /// Signs in with Google and adds the account, or updates its credentials if it was already added.
     func addAccount() async {
-        guard let oauthConfig, !isSigningIn else { return }
+        guard let oauthConfig, !isSigningIn, !storageUnavailable else { return }
         isSigningIn = true
         errorMessage = nil
         defer { isSigningIn = false }
 
         do {
-            let tokens = DemoMode.isEnabled
+            let tokens = isDemo
                 ? try await DemoMode.signIn(excluding: accounts.map(\.email))
                 : try await auth.signIn(config: oauthConfig, scopes: Self.scopes)
             guard let refreshToken = tokens.refreshToken else { throw GoogleAuthError.missingRefreshToken }
@@ -91,9 +105,11 @@ final class AppModel {
 
     func signOut(_ account: GoogleAccount) {
         accounts.removeAll { $0 === account }
+        previews.removeAll()
         do {
             try saveAccounts()
         } catch {
+            accounts.append(account)
             errorMessage = error.localizedDescription
         }
     }
@@ -210,19 +226,22 @@ final class AppModel {
     }
 
     private func snoozeDates(for account: GoogleAccount) -> [String: Date] {
-        let stored = Self.defaults.dictionary(forKey: Self.snoozeKey(account)) as? [String: Double] ?? [:]
+        if isDemo { return demoSnoozes[account.email] ?? [:] }
+        let stored = UserDefaults.standard.dictionary(forKey: Self.snoozeKey(account)) as? [String: Double] ?? [:]
         return stored.mapValues { Date(timeIntervalSince1970: $0) }
     }
 
     private func setSnoozeDate(_ date: Date?, for threadID: String, in account: GoogleAccount) {
-        var stored = Self.defaults.dictionary(forKey: Self.snoozeKey(account)) as? [String: Double] ?? [:]
+        if isDemo {
+            demoSnoozes[account.email, default: [:]][threadID] = date
+            return
+        }
+        var stored = UserDefaults.standard.dictionary(forKey: Self.snoozeKey(account)) as? [String: Double] ?? [:]
         stored[threadID] = date?.timeIntervalSince1970
-        Self.defaults.set(stored, forKey: Self.snoozeKey(account))
+        UserDefaults.standard.set(stored, forKey: Self.snoozeKey(account))
     }
 
     private static func snoozeKey(_ account: GoogleAccount) -> String { "snoozed.\(account.email)" }
-
-    private static var defaults: UserDefaults { DemoMode.isEnabled ? DemoMode.defaults : .standard }
 
     func delete(_ message: UnreadMessage, in account: GoogleAccount) async {
         await performMailAction(on: message, in: account, working: "Moving to trash…", done: "Moved to trash") { client in
@@ -242,13 +261,13 @@ final class AppModel {
         switch message.unsubscribe {
         case .oneClick(let url):
             await performMailAction(on: message, in: account, working: "Unsubscribing…", done: "Unsubscribed and archived") { client in
-                try await unsubscribeWithOneClick(url)
+                if !self.isDemo { try await unsubscribeWithOneClick(url) }
                 try await client.archive(threadID: message.threadID)
             }
         case .website(let url):
-            NSWorkspace.shared.open(url)
+            openExternal(url)
         case .email(let mailto):
-            NSWorkspace.shared.open(gmailComposeURL(for: mailto, accountEmail: account.email))
+            openExternal(gmailComposeURL(for: mailto, accountEmail: account.email))
         case nil:
             break
         }
@@ -300,43 +319,55 @@ final class AppModel {
 
     /// The start of the message's text for the hover preview, fetched once per message. Nil if it couldn't be loaded.
     func preview(of message: UnreadMessage, in account: GoogleAccount) async -> String? {
-        if let cached = previews[message.id] { return cached }
+        let key = account.email + "/" + message.id
+        if let cached = previews[key] { return cached }
         do {
             let token = try await validAccessToken(for: account)
             let text = try await GmailClient(accessToken: token).bodyText(id: message.id)
             let preview = String(text.prefix(Self.previewLength))
-            previews[message.id] = preview
+            guard accounts.contains(where: { $0 === account }) else { return nil }
+            previews[key] = preview
             return preview
         } catch {
             return nil
         }
     }
 
+    private func openExternal(_ url: URL) {
+        guard !isDemo else {
+            errorMessage = "External links are off in the sample inbox."
+            return
+        }
+        guard ["https", "http"].contains(url.scheme?.lowercased() ?? "") else { return }
+        NSWorkspace.shared.open(url)
+    }
+
     func open(_ message: UnreadMessage, in account: GoogleAccount) {
-        NSWorkspace.shared.open(message.gmailURL(for: account.email))
+        openExternal(message.gmailURL(for: account.email))
     }
 
     func openInbox(of account: GoogleAccount) {
-        NSWorkspace.shared.open(GmailClient.inboxURL(for: account.email))
+        openExternal(GmailClient.inboxURL(for: account.email))
     }
 
     func openCalendar(of account: GoogleAccount) {
-        NSWorkspace.shared.open(CalendarClient.calendarURL(for: account.email))
+        openExternal(CalendarClient.calendarURL(for: account.email))
     }
 
     func open(_ event: CalendarEvent) {
         if let url = event.url {
-            NSWorkspace.shared.open(url)
+            openExternal(url)
         }
     }
 
     func openInCalendar(_ event: CalendarEvent) {
         if let url = event.calendarURL {
-            NSWorkspace.shared.open(url)
+            openExternal(url)
         }
     }
 
     private func validAccessToken(for account: GoogleAccount) async throws -> String {
+        if isDemo { return DemoMode.refreshToken(for: account.email) }
         if let accessToken = account.accessToken, accessToken.isValid {
             return accessToken.value
         }
@@ -349,13 +380,13 @@ final class AppModel {
     // MARK: Persistence
 
     private func saveAccounts() throws {
-        guard !DemoMode.isEnabled else { return }
+        guard !isDemo else { return }
         let saved = accounts.map { SavedAccount(email: $0.email, refreshToken: $0.refreshToken) }
         try Keychain.save(JSONEncoder().encode(saved), account: Self.keychainAccount)
     }
 
-    private static func loadSavedAccounts() -> [SavedAccount] {
-        guard let data = Keychain.load(account: keychainAccount) else { return [] }
+    private static func loadSavedAccounts() throws -> [SavedAccount] {
+        guard let data = try Keychain.load(account: keychainAccount) else { return [] }
         if let accounts = try? JSONDecoder().decode([SavedAccount].self, from: data) {
             return accounts
         }

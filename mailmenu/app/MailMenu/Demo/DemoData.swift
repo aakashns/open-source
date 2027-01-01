@@ -71,7 +71,7 @@ nonisolated enum DemoData {
     static var mailboxes: [Mailbox] {
         [
             Mailbox(email: "alex@example.com", messages: workMessages, events: workEvents),
-            Mailbox(email: "alex.personal@example.com", messages: personalMessages, events: personalEvents),
+            Mailbox(email: "alex@home.example", messages: personalMessages, events: personalEvents),
             Mailbox(email: "sam@example.org", messages: Array(personalMessages.prefix(3)), events: []),
         ]
     }
@@ -121,6 +121,11 @@ nonisolated enum DemoData {
             message("Casey Nguyen <casey@example.com>", "Welcome to the team!", "Excited to have you here. Here are a few docs to get started.", unread: false),
             message("Example Cloud <billing@example.cloud>", "Payment received", "Thanks! We received your payment of $49.00.", unread: false),
         ]
+        // Keep the user-facing sample short enough to reveal the calendar.
+        // The layout stress test uses the full fixture, including the failing row.
+        if !ProcessInfo.processInfo.arguments.contains("--script") {
+            messages = [messages[0], messages[3], messages[8], messages[9]]
+        }
         messages += readMessages
         // Newest first, so unread and read mail are mixed like in a real inbox.
         return messages.enumerated()

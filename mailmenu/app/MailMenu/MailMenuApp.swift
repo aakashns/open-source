@@ -1,5 +1,4 @@
 import AppKit
-import ServiceManagement
 import SwiftUI
 
 @main
@@ -15,27 +14,17 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private var menuBar: MenuBarController?
 
     func applicationDidFinishLaunching(_ notification: Notification) {
-        if !DemoMode.isEnabled {
-            Self.enableOpenAtLoginOnFirstLaunch()
-        }
         NSApp.mainMenu = Self.makeMainMenu()
-        let menuBar = MenuBarController(model: AppModel())
+        let model = AppModel()
+        let menuBar = MenuBarController(model: model)
         self.menuBar = menuBar
         // For development: `--open` shows the panel right away instead of waiting for a click on the icon.
         let arguments = ProcessInfo.processInfo.arguments
-        if DemoMode.isEnabled, arguments.contains("--script") {
+        if DemoMode.isEnabled, arguments.contains("--script") || arguments.contains("--snapshot") {
             DispatchQueue.main.async { menuBar.runDemoScript() }
-        } else if arguments.contains("--open") {
+        } else if arguments.contains("--open") || (!DemoMode.isEnabled && model.accounts.isEmpty) {
             DispatchQueue.main.async { menuBar.open() }
         }
-    }
-
-    /// Registers the app as a login item once, so turning it off in System Settings > Login Items sticks.
-    private static func enableOpenAtLoginOnFirstLaunch() {
-        let key = "didRegisterLoginItem"
-        guard !UserDefaults.standard.bool(forKey: key) else { return }
-        UserDefaults.standard.set(true, forKey: key)
-        try? SMAppService.mainApp.register()
     }
 
     /// The menu bar is never shown (the app has no Dock icon), but its items give the panel ⌘Q and ⌘W.
