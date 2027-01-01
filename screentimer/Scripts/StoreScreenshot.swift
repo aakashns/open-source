@@ -56,7 +56,7 @@ struct StoreScreenshot {
         }
         let icon = NSImage(contentsOfFile: "site/public/icon.png")!
         icon.draw(in: NSRect(x: 62, y: 615, width: 78, height: 78))
-        label("Screen Timer", x: 149, y: 635, size: 32, weight: .semibold)
+        label("Screentimer", x: 149, y: 635, size: 32, weight: .semibold)
         label("Today’s screen time", x: 68, y: 498, size: 64, weight: .bold)
         label("at a glance.", x: 68, y: 426, size: 64, weight: .bold)
         label("Choose a corner. Click right through.", x: 70, y: 354, size: 29, weight: .medium)

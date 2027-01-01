@@ -42,7 +42,7 @@
         };
         200000000000000000000005 = { isa = PBXFileSystemSynchronizedRootGroup; path = Sources; sourceTree = "<group>"; };
         200000000000000000000006 = { isa = PBXFileReference; lastKnownFileType = text.xml; path = PrivacyInfo.xcprivacy; sourceTree = "<group>"; };
-        200000000000000000000007 = { isa = PBXFileReference; explicitFileType = wrapper.application; path = "Screen Timer.app"; sourceTree = BUILT_PRODUCTS_DIR; };
+        200000000000000000000007 = { isa = PBXFileReference; explicitFileType = wrapper.application; path = "Screentimer.app"; sourceTree = BUILT_PRODUCTS_DIR; };
         200000000000000000000008 = { isa = PBXBuildFile; fileRef = 200000000000000000000006; };
         200000000000000000000010 = {
             isa = XCConfigurationList;
