@@ -2,11 +2,14 @@ import AppKit
 import Observation
 
 extension Decimal {
-    var roundedUSD: String {
+    var roundedUSD: String { usd(showCents: false) }
+
+    func usd(showCents: Bool) -> String {
+        let digits = showCents ? 2 : 0
         var value = self
         var rounded = Decimal()
-        NSDecimalRound(&rounded, &value, 0, .plain)
-        return rounded.formatted(.currency(code: "USD").precision(.fractionLength(0))
+        NSDecimalRound(&rounded, &value, digits, .plain)
+        return rounded.formatted(.currency(code: "USD").precision(.fractionLength(digits))
             .locale(Locale(identifier: "en_US")))
     }
 }

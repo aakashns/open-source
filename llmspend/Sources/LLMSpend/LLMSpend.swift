@@ -103,6 +103,7 @@ final class Launch: NSObject, NSApplicationDelegate {
 struct Panel: View {
     let tracker: Tracker
     var onboarding = false
+    @AppStorage("showCents") private var showCents = false
     @State private var editing = false
     @State private var credential = ""
     @State private var removing = false
@@ -124,6 +125,14 @@ struct Panel: View {
                     Button { Task { await tracker.refresh() } } label: {
                         Image(systemName: "arrow.clockwise")
                     }.help("Refresh").disabled(tracker.busy)
+                    if tracker.connected && !editing {
+                        Toggle(isOn: $showCents) {
+                            Text(".00").monospacedDigit().frame(width: 26)
+                        }
+                        .toggleStyle(.button)
+                        .accessibilityLabel("Show cents")
+                        .help(showCents ? "Hide cents" : "Show cents")
+                    }
                 }
             }
             if let failure = tracker.failure {
@@ -133,7 +142,7 @@ struct Panel: View {
             if editing || !tracker.connected {
                 setup
             } else if let report = tracker.report {
-                Breakdown(report: report)
+                Breakdown(report: report, showCents: showCents)
             } else if tracker.busy {
                 Text("Fetching organization costs…")
             }
@@ -150,7 +159,7 @@ struct Panel: View {
                 Button("Quit") { NSApp.terminate(nil) }.keyboardShortcut("q")
             }.disabled(tracker.busy)
         }
-        .padding(18).frame(width: tracker.connected && !editing ? 442 : 354)
+        .padding(18).frame(width: tracker.connected && !editing ? 610 : 354)
         .onDisappear { credential = ""; editing = false }
     }
 
@@ -182,6 +191,8 @@ struct Panel: View {
 
 struct Breakdown: View {
     let report: Dashboard
+    let showCents: Bool
+    private let amountWidth: CGFloat = 92
 
     var body: some View {
         let keys = report.keys
@@ -189,10 +200,10 @@ struct Breakdown: View {
             Text("API key").frame(maxWidth: .infinity, alignment: .leading)
             ForEach(report.columns, id: \.0) { label, _ in
                 Text(label)
-                    .frame(width: 72, alignment: .trailing)
+                    .frame(width: amountWidth, alignment: .trailing)
             }
         }.font(.headline).foregroundStyle(.secondary)
-        row("Total", id: nil).font(.system(size: 17, weight: .semibold))
+        row("Total", id: nil).frame(height: 21).font(.system(size: 17, weight: .semibold))
         Divider()
         if !keys.isEmpty {
             ScrollView {
@@ -221,9 +232,9 @@ struct Breakdown: View {
                 .frame(maxWidth: .infinity, alignment: .leading)
                 .help([name, id ?? ""].filter { !$0.isEmpty }.joined(separator: " · "))
             ForEach(report.columns, id: \.0) { _, column in
-                let amount = id.map { (column.amounts[$0] ?? 0).roundedUSD } ?? column.total.roundedUSD
-                Text(amount).monospacedDigit().lineLimit(1).minimumScaleFactor(0.55)
-                    .frame(width: 72, alignment: .trailing)
+                let amount = id.map { column.amounts[$0] ?? 0 } ?? column.total
+                Text(amount.usd(showCents: showCents)).monospacedDigit().lineLimit(1).minimumScaleFactor(0.55)
+                    .frame(width: amountWidth, alignment: .trailing)
             }
         }
     }

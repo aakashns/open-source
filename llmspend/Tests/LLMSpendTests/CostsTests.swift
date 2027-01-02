@@ -95,7 +95,7 @@ func errors(code: Int) async {
             return (Data(#"{"data":[{"id":"proj_demo"}],"has_more":false}"#.utf8), 200)
         }
         if url.path.hasSuffix("/api_keys") {
-            return (Data(#"{"data":[{"id":"key_demoA","name":"Production"},{"id":"key_demoB","name":"Playground"}],"has_more":false}"#.utf8), 200)
+            return (Data(#"{"data":[{"id":"key_demoA","name":"Production reporting service 2026"},{"id":"key_demoB","name":"Playground"}],"has_more":false}"#.utf8), 200)
         }
         func bucket(_ day: Int, _ a: String, _ b: String, _ other: String) -> String {
             #"{"start_time":\#(day),"end_time":\#(day + 86400),"results":[{"amount":{"currency":"usd","value":\#(a)},"api_key_id":"key_demoA"},{"amount":{"currency":"usd","value":\#(b)},"api_key_id":"key_demoB"},{"amount":{"currency":"usd","value":\#(other)}}]}"#
@@ -121,22 +121,32 @@ func errors(code: Int) async {
     #expect(tracker.updateLabel == "UTC • 1s ago")
     clock.addTimeInterval(2)
     #expect(tracker.updateLabel == "UTC • 3s ago")
-    #expect(tracker.report?.label("key_demoA") == "Production")
+    #expect(tracker.report?.label("key_demoA") == "Production reporting service 2026")
     _ = NSApplication.shared
-    let view = NSHostingView(rootView: Panel(tracker: tracker)
-        .background(Color(white: 0.12)).environment(\.colorScheme, .dark))
-    view.appearance = NSAppearance(named: .darkAqua)
-    view.setFrameSize(view.fittingSize)
-    let window = NSWindow(contentRect: view.bounds, styleMask: .borderless, backing: .buffered, defer: false)
-    window.contentView = view
-    view.layoutSubtreeIfNeeded()
-    #expect(view.bounds.width == 442)
-    if let path = ProcessInfo.processInfo.environment["PANEL_PNG"] {
-        let rep = try #require(view.bitmapImageRepForCachingDisplay(in: view.bounds))
-        view.cacheDisplay(in: view.bounds, to: rep)
-        let data = try #require(rep.representation(using: .png, properties: [:]))
-        try data.write(to: URL(fileURLWithPath: path))
+    let suite = "sh.aak.llmspend.tests." + UUID().uuidString
+    let preferences = try #require(UserDefaults(suiteName: suite))
+    defer { preferences.removePersistentDomain(forName: suite) }
+    var size: NSSize?
+    for cents in [false, true] {
+        preferences.set(cents, forKey: "showCents")
+        let view = NSHostingView(rootView: Panel(tracker: tracker)
+            .defaultAppStorage(preferences).background(Color(white: 0.12)).environment(\.colorScheme, .dark))
+        view.appearance = NSAppearance(named: .darkAqua)
+        view.setFrameSize(view.fittingSize)
+        let window = NSWindow(contentRect: view.bounds, styleMask: .borderless, backing: .buffered, defer: false)
+        window.contentView = view
+        view.layoutSubtreeIfNeeded()
+        #expect(view.bounds.width == 610)
+        if let size { #expect(view.bounds.size == size) }
+        size = view.bounds.size
+        if let path = ProcessInfo.processInfo.environment[cents ? "CENTS_PNG" : "PANEL_PNG"] {
+            let rep = try #require(view.bitmapImageRepForCachingDisplay(in: view.bounds))
+            view.cacheDisplay(in: view.bounds, to: rep)
+            let data = try #require(rep.representation(using: .png, properties: [:]))
+            try data.write(to: URL(fileURLWithPath: path))
+        }
     }
+    #expect(tracker.title == "$125")
     clock.addTimeInterval(57)
     #expect(tracker.updateLabel == "UTC • 1m ago")
     clock.addTimeInterval(60)
@@ -186,6 +196,9 @@ func errors(code: Int) async {
 }
 
 @Test func menuRounding() {
+    #expect(Decimal(0).usd(showCents: true) == "$0.00")
+    #expect(Decimal(string: "2.495")?.usd(showCents: true) == "$2.50")
+    #expect(Decimal(string: "2.495")?.roundedUSD == "$2")
     #expect(Decimal(0).roundedUSD == "$0")
     #expect(Decimal(13).roundedUSD == "$13")
     #expect(Decimal(string: "0.0001")?.roundedUSD == "$0")
