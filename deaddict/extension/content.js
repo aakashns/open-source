@@ -2,7 +2,7 @@
 if (!globalThis.deaddictAttached) {
   globalThis.deaddictAttached = true;
   const { features, defaults, blockKey, timerKey, cornerKey } = globalThis.deaddictSites[location.hostname];
-  const youtube = location.hostname === "www.youtube.com";
+  const youtube = blockKey === "blocked";
   const styleId = youtube ? "deaddict-youtube" : "deaddict-news";
   const style = document.getElementById(styleId) ?? document.createElement("style");
   style.id = styleId;
@@ -68,7 +68,8 @@ if (!globalThis.deaddictAttached) {
   chrome.storage.local.get(defaults).then(saved => {
     Object.assign(settings, saved);
     apply();
-    chrome.storage.local.onChanged.addListener(changes => {
+    chrome.storage.onChanged.addListener((changes, area) => {
+      if (area !== "local") return;
       const ids = Object.keys(changes).filter(id => id in defaults);
       if (!ids.length) return;
       for (const id of ids) settings[id] = changes[id].newValue ?? defaults[id];

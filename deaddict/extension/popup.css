@@ -24,3 +24,12 @@ input:checked { background: #ff3344; }
 input:checked:before { transform: translateX(16px); background: #fff; }
 footer { border-top: 1px solid #292929; margin-top: 8px; height: 39px; color: #aaa; font-size: 12px; }
 footer span:before { content: "●"; margin-right: 6px; color: #fff; }
+@media (max-width: 359px) {
+  body { width: 100%; }
+  nav { padding: 0 8px; }
+  nav button { gap: 4px; font-size: 13px; }
+}
+/* Safari presents the popup as a full-width sheet on iPhone. */
+@supports (-webkit-touch-callout: none) {
+  body { width: 100%; }
+}

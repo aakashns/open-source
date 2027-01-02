@@ -1,4 +1,5 @@
-importScripts("sites.js");
+// Safari loads sites.js before this script in its nonpersistent background page.
+if (typeof importScripts === "function") importScripts("sites.js");
 
 // Manifest content scripts only run on future navigations.
 chrome.runtime.onInstalled.addListener(async () => {
@@ -15,6 +16,7 @@ chrome.runtime.onInstalled.addListener(async () => {
 // Each visible timer registers for the lifetime of its page. Only one can
 // own the clock, even when unblocking restores several tabs at once.
 const visible = new Map();
+let openPopups = 0;
 let active;
 let pending = Promise.resolve();
 
@@ -23,9 +25,11 @@ async function foreground() {
   const window = await chrome.windows.getLastFocused();
   // The action popup takes focus from its browser window. Query Chrome so
   // this also works if the worker started after the popup opened.
-  if (!window.focused) {
-    const popups = await chrome.runtime.getContexts({ contextTypes: ["POPUP"] });
-    if (!popups.length) return;
+  if (window.focused === false) {
+    if (chrome.runtime.getContexts) {
+      const popups = await chrome.runtime.getContexts({ contextTypes: ["POPUP"] });
+      if (!popups.length) return;
+    } else if (!openPopups) return;
   }
   const [tab] = await chrome.tabs.query({ active: true, windowId: window.id });
   return visible.get(tab?.id);
@@ -61,14 +65,18 @@ function refresh(requester) {
 
 chrome.runtime.onConnect.addListener(port => {
   if (port.name === "popup") {
+    openPopups++;
     refresh();
-    port.onDisconnect.addListener(() => refresh());
+    port.onDisconnect.addListener(() => {
+      openPopups--;
+      refresh();
+    });
     return;
   }
   const host = new URL(port.sender.url).hostname;
   if (port.name !== "timer" || !Object.hasOwn(globalThis.deaddictSites, host)) return;
   const tabId = port.sender.tab.id;
-  const timer = { port, tabId, key: host + ".today", started: null };
+  const timer = { port, tabId, key: (host === "m.youtube.com" ? "www.youtube.com" : host) + ".today", started: null };
   visible.set(tabId, timer);
   port.onMessage.addListener(() => refresh(timer));
   port.onDisconnect.addListener(() => {
@@ -79,6 +87,6 @@ chrome.runtime.onConnect.addListener(port => {
 });
 
 chrome.tabs.onActivated.addListener(() => refresh());
-chrome.windows.onFocusChanged.addListener(() => refresh());
+chrome.windows.onFocusChanged?.addListener(() => refresh());
 // The page can disconnect before its window closes, with no later focus event.
-chrome.windows.onRemoved.addListener(() => refresh());
+chrome.windows.onRemoved?.addListener(() => refresh());

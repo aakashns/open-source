@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "Deaddict",
-  "version": "0.3.1",
+  "version": "0.4.0",
   "description": "Block YouTube, Hacker News or Lobsters. Hide distractions and see how much time you spend on each site.",
   "homepage_url": "https://deaddict.aak.sh/",
   "permissions": ["storage", "scripting"],

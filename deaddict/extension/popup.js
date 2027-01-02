@@ -9,7 +9,7 @@ let site;
 function select(host) {
   site = sites[host];
   for (const button of buttons) {
-    if (button.dataset.host === host) button.setAttribute("aria-current", "page");
+    if (sites[button.dataset.host] === site) button.setAttribute("aria-current", "page");
     else button.removeAttribute("aria-current");
   }
   document.querySelector("#block-label").textContent = `Block ${site.name}`;
@@ -63,7 +63,8 @@ async function render() {
 for (const button of buttons) button.onclick = () => select(button.dataset.host);
 blocked.onchange = () => chrome.storage.local.set({ [site.blockKey]: blocked.checked });
 reset.onclick = () => chrome.storage.local.set(site.defaults);
-chrome.storage.local.onChanged.addListener(changes => {
+chrome.storage.onChanged.addListener((changes, area) => {
+  if (area !== "local") return;
   if (site && Object.keys(changes).some(id => id in site.defaults)) render();
 });
 
@@ -73,7 +74,7 @@ chrome.runtime.connect({ name: "popup" });
 // A blocked tab carries the original URL in its fragment.
 chrome.tabs.query({ active: true, currentWindow: true }).then(([tab]) => {
   const url = tab?.url ?? "";
-  const original = url.startsWith(chrome.runtime.getURL("blocked.html#")) ? url.split("#")[1] : url;
+  const original = url.startsWith(chrome.runtime.getURL("blocked.html") + "#") ? url.split("#")[1] : url;
   const host = Object.keys(sites).find(host => original.startsWith(`https://${host}/`));
   select(host ?? "www.youtube.com");
 });
