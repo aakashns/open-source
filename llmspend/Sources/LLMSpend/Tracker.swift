@@ -5,13 +5,9 @@ extension Decimal {
     var roundedUSD: String {
         var value = self
         var rounded = Decimal()
-        NSDecimalRound(&rounded, &value, 0, .up)
+        NSDecimalRound(&rounded, &value, 0, .plain)
         return rounded.formatted(.currency(code: "USD").precision(.fractionLength(0))
             .locale(Locale(identifier: "en_US")))
-    }
-
-    var usd: String {
-        formatted(.currency(code: "USD").locale(Locale(identifier: "en_US")))
     }
 }
 
@@ -22,6 +18,17 @@ final class Tracker {
     private(set) var busy = false
     private(set) var connected = false
     private var lastAttempt: Date?
+    private var updatedAt: Date?
+
+    var updateLabel: String {
+        guard let updatedAt else { return "" }
+        let seconds = max(0, Int(now().timeIntervalSince(updatedAt)))
+        let (count, unit) = seconds < 60 ? (seconds, "second") :
+            seconds < 3600 ? (seconds / 60, "minute") : (seconds / 3600, "hour")
+        let elapsed = seconds == 0 ? "just now" : "\(count) \(unit)\(count == 1 ? "" : "s") ago"
+        return (stale ? "Stale · " : "Updated ") + elapsed
+    }
+
     private var timer: Timer?
     private(set) var lookup: Task<Void, Never>?
     private var lastLookup: Date?
@@ -88,6 +95,7 @@ final class Tracker {
             connected = true
             let changed = replacement != nil || Set(result.keys) != Set(report?.keys ?? [])
             if replacement == nil { result.names = report?.names ?? [:] }
+            updatedAt = now()
             report = result
             failure = nil
             if changed || now().timeIntervalSince(lastLookup ?? .distantPast) >= 3600 {

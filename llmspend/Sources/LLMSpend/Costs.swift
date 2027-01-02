@@ -4,7 +4,6 @@ struct Period: Equatable {
     let start: Int
     let end: Int
     let today: Int
-    var yesterday: Int { today - 86400 }
     var week: Int { today - 6 * 86400 }
     var firstDay: Int { min(start, week) }
     let month: String

@@ -22,7 +22,7 @@ private let last = #"{"data":[{"start_time":1709164800,"end_time":1709251200,"re
     }
     let report = try await costs.fetch(key: "fixture", period: Period(date))
     #expect(report.month.amounts == ["a": 0.006, "b": -1, "": 2])
-    #expect(report.month.total.usd == "$1.01")
+    #expect(report.month.total == Decimal(string: "1.006"))
     #expect(Period(date.addingTimeInterval(1)).start == 1709251200)
 }
 
@@ -109,12 +109,18 @@ func errors(code: Int) async {
         let json = #"{"data":[\#(buckets.joined(separator: ","))]}"#
         return (Data(json.utf8), 200)
     }
-    let tracker = Tracker(store: store, costs: costs, now: { date })
+    var clock = date
+    let tracker = Tracker(store: store, costs: costs, now: { clock })
     await tracker.refresh(replacement: "fixture")
     #expect(tracker.title == "$125")
-    #expect(tracker.report?.columns.map { $0.0 } == ["Feb", "7D", "Yesterday", "Today"])
-    #expect(tracker.report?.columns.map { $0.1.total.usd } == ["$124.52", "$31.05", "$6.32", "$4.33"])
+    #expect(tracker.report?.columns.map { $0.0 } == ["Feb", "7D", "Today"])
+    #expect(tracker.report?.columns.map { $0.1.total.roundedUSD } == ["$125", "$31", "$4"])
     await tracker.lookup?.value
+    #expect(tracker.updateLabel == "Updated just now")
+    clock.addTimeInterval(1)
+    #expect(tracker.updateLabel == "Updated 1 second ago")
+    clock.addTimeInterval(2)
+    #expect(tracker.updateLabel == "Updated 3 seconds ago")
     #expect(tracker.report?.label("key_demoA") == "Production")
     _ = NSApplication.shared
     let view = NSHostingView(rootView: Panel(tracker: tracker)
@@ -124,7 +130,7 @@ func errors(code: Int) async {
     let window = NSWindow(contentRect: view.bounds, styleMask: .borderless, backing: .buffered, defer: false)
     window.contentView = view
     view.layoutSubtreeIfNeeded()
-    #expect(view.bounds.width == 590)
+    #expect(view.bounds.width == 442)
     if let path = ProcessInfo.processInfo.environment["PANEL_PNG"] {
         let rep = try #require(view.bitmapImageRepForCachingDisplay(in: view.bounds))
         view.cacheDisplay(in: view.bounds, to: rep)
@@ -148,7 +154,6 @@ func errors(code: Int) async {
     #expect(report.month.total == 0)
     #expect(report.today.total == 0)
     #expect(report.week.total == -0.997)
-    #expect(report.yesterday.total == report.week.total)
     #expect(report.period.month == "Mar")
 }
 
@@ -177,7 +182,10 @@ func errors(code: Int) async {
 @Test func menuRounding() {
     #expect(Decimal(0).roundedUSD == "$0")
     #expect(Decimal(13).roundedUSD == "$13")
-    #expect(Decimal(string: "0.0001")?.roundedUSD == "$1")
+    #expect(Decimal(string: "0.0001")?.roundedUSD == "$0")
+    #expect(Decimal(string: "2.49")?.roundedUSD == "$2")
+    #expect(Decimal(string: "2.50")?.roundedUSD == "$3")
+    #expect(Decimal(string: "-2.50")?.roundedUSD == "-$3")
     #expect(Decimal(string: "-1.25")?.roundedUSD == "-$1")
 }
 

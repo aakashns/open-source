@@ -45,7 +45,7 @@ final class Launch: NSObject, NSApplicationDelegate {
             let image = MenuAmount(title: tracker.title).template()
             item.button?.image = image
             item.button?.title = image == nil ? tracker.title : ""
-            item.button?.setAccessibilityLabel("LLM Spend " + tracker.title)
+            item.button?.setAccessibilityLabel("OpenAI Spend " + tracker.title)
         } onChange: {
             Task { @MainActor [weak self] in self?.updateTitle() }
         }
@@ -64,7 +64,7 @@ final class Launch: NSObject, NSApplicationDelegate {
     func applicationDidFinishLaunching(_ notification: Notification) {
         item.button?.target = self
         item.button?.action = #selector(toggle)
-        item.button?.toolTip = "LLM Spend · Rounded up to whole USD · Click for cents"
+        item.button?.toolTip = "OpenAI Spend · Month to date in USD"
         popover.behavior = .transient
         popover.contentViewController = NSHostingController(rootView: Panel(tracker: tracker))
         updateTitle()
@@ -84,7 +84,7 @@ final class Launch: NSObject, NSApplicationDelegate {
             guard !tracker.connected else { return }
             let window = NSWindow(contentViewController: NSHostingController(
                 rootView: Panel(tracker: tracker, onboarding: true)))
-            window.title = "LLM Spend"
+            window.title = "OpenAI Spend"
             window.styleMask = [.titled, .closable]
             window.isReleasedWhenClosed = false
             window.center()
@@ -110,9 +110,16 @@ struct Panel: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 14) {
             HStack {
-                Label("LLM Spend", systemImage: "sparkle").font(.headline)
+                Label("OpenAI Spend", systemImage: "sparkle").font(.headline)
                 Spacer()
                 if tracker.busy { ProgressView().controlSize(.small) }
+                if !editing, tracker.report != nil {
+                    TimelineView(.periodic(from: .now, by: 1)) { _ in
+                        Text(tracker.updateLabel)
+                            .font(.caption).monospacedDigit()
+                            .foregroundStyle(tracker.stale ? Color.orange : .secondary)
+                    }
+                }
                 if !onboarding {
                     Button { Task { await tracker.refresh() } } label: {
                         Image(systemName: "arrow.clockwise")
@@ -126,7 +133,7 @@ struct Panel: View {
             if editing || !tracker.connected {
                 setup
             } else if let report = tracker.report {
-                Breakdown(report: report, stale: tracker.stale)
+                Breakdown(report: report)
             } else if tracker.busy {
                 Text("Fetching organization costs…")
             }
@@ -143,7 +150,7 @@ struct Panel: View {
                 Button("Quit") { NSApp.terminate(nil) }.keyboardShortcut("q")
             }.disabled(tracker.busy)
         }
-        .padding(18).frame(width: tracker.connected && !editing ? 590 : 354)
+        .padding(18).frame(width: tracker.connected && !editing ? 442 : 354)
         .onDisappear { credential = ""; editing = false }
     }
 
@@ -175,23 +182,14 @@ struct Panel: View {
 
 struct Breakdown: View {
     let report: Dashboard
-    let stale: Bool
 
     var body: some View {
-        let date = Date(timeIntervalSince1970: Double(report.period.end))
-        let stamp = date.formatted(Date.FormatStyle(timeZone: .gmt).day().month().hour().minute())
         let keys = report.keys
-        HStack {
-            Text("OpenAI organization").font(.headline)
-            Spacer()
-            Text((stale ? "Stale · " : "Updated ") + stamp + " UTC")
-                .font(.caption).foregroundStyle(stale ? Color.orange : .secondary)
-        }
         HStack(spacing: 10) {
             Text("API key").frame(maxWidth: .infinity, alignment: .leading)
             ForEach(report.columns, id: \.0) { label, _ in
                 Text(label)
-                    .frame(width: 91, alignment: .trailing)
+                    .frame(width: 72, alignment: .trailing)
             }
         }.font(.headline).foregroundStyle(.secondary)
         row("Total", id: nil).font(.system(size: 17, weight: .semibold))
@@ -214,7 +212,7 @@ struct Breakdown: View {
             if keys.contains(where: { !$0.isEmpty && report.names[$0] == nil }) {
                 Text("IDs shown where key names are unavailable.")
             }
-            Text("All dates UTC · 7D includes today and the previous six days · Costs may lag.")
+            Text("UTC · 7D includes today · Costs may lag.")
         }.font(.caption).foregroundStyle(.secondary)
     }
 
@@ -224,9 +222,9 @@ struct Breakdown: View {
                 .frame(maxWidth: .infinity, alignment: .leading)
                 .help([name, id ?? ""].filter { !$0.isEmpty }.joined(separator: " · "))
             ForEach(report.columns, id: \.0) { _, column in
-                let amount = id.map { (column.amounts[$0] ?? 0).usd } ?? column.total.usd
+                let amount = id.map { (column.amounts[$0] ?? 0).roundedUSD } ?? column.total.roundedUSD
                 Text(amount).monospacedDigit().lineLimit(1).minimumScaleFactor(0.55)
-                    .frame(width: 91, alignment: .trailing)
+                    .frame(width: 72, alignment: .trailing)
             }
         }
     }

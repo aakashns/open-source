@@ -10,19 +10,17 @@ struct Dashboard {
     let grouped: Bool
     var month = Charges()
     var week = Charges()
-    var yesterday = Charges()
     var today = Charges()
     var names: [String: String] = [:]
 
     mutating func add(_ amount: Decimal, id: String, day: Int) {
         if day >= period.start { month.amounts[id, default: 0] += amount }
         if day >= period.week { week.amounts[id, default: 0] += amount }
-        if day == period.yesterday { yesterday.amounts[id, default: 0] += amount }
         if day == period.today { today.amounts[id, default: 0] += amount }
     }
 
     var columns: [(String, Charges)] {
-        [(period.month, month), ("7D", week), ("Yesterday", yesterday), ("Today", today)]
+        [(period.month, month), ("7D", week), ("Today", today)]
     }
 
     var keys: [String] {
