@@ -5,31 +5,35 @@ struct CreditSummary: View {
     let showCents: Bool
     let action: () -> Void
 
+    private func amount(_ value: Decimal) -> some View {
+        ZStack(alignment: .trailing) {
+            Text(value.usd(showCents: true)).hidden()
+            Text(value.usd(showCents: showCents))
+        }.monospacedDigit()
+    }
+
     var body: some View {
         Button(action: action) {
             if let snapshot = tracker.credits, !tracker.creditsExpired {
-                HStack(spacing: 14) {
-                    VStack(alignment: .leading, spacing: 2) {
-                        Text("Credits " + snapshot.available.usd(showCents: showCents))
-                            .fontWeight(.medium).monospacedDigit()
-                            .frame(width: 132, alignment: .leading)
-                        Text("As of " + CreditSnapshot.dateLabel(snapshot.imported))
-                            .foregroundStyle(.secondary)
-                    }
-                    if let expiry = snapshot.largestExpiry {
-                        VStack(alignment: .leading, spacing: 2) {
-                            Text("Largest grant expires")
-                            Text(CreditSnapshot.dateLabel(expiry)).foregroundStyle(.secondary)
+                HStack(spacing: 4) {
+                    Text("Credits:")
+                    amount(snapshot.available)
+                    if let expiry = snapshot.largestExpiry, let target = tracker.dailyTarget {
+                        Text("• " + CreditSnapshot.dateLabel(expiry) + " •")
+                        HStack(spacing: 0) {
+                            amount(target)
+                            Text("/day")
                         }
                     }
                 }.lineLimit(1).minimumScaleFactor(0.8)
+                    .help("Snapshot from " + CreditSnapshot.dateLabel(snapshot.imported)
+                          + ". Target uses the days until the largest grant expires. Click to update credits.")
             } else {
                 Label(tracker.creditsExpired ? "Update expired credits" : "Import credits",
                       systemImage: "arrow.down.doc")
             }
         }
         .buttonStyle(.plain).font(.caption)
-        .help("Import a snapshot from OpenAI Billing. Credits are separate from the live spend refresh.")
     }
 }
 

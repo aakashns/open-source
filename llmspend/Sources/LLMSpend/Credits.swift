@@ -46,6 +46,14 @@ struct CreditSnapshot: Codable {
         }.first?.expiry
     }
 
+    // Count today as a spending day, excluding the UTC expiry date.
+    func dailyTarget(at now: Date) -> Decimal? {
+        guard let expiry = largestExpiry, let firstExpiry, now < firstExpiry else { return nil }
+        let days = (Int(expiry.timeIntervalSince1970) - Period(now).today) / 86400
+        guard days > 0 else { return nil }
+        return available / Decimal(days)
+    }
+
     static func dateLabel(_ date: Date) -> String {
         date.formatted(Date.FormatStyle(locale: Locale(identifier: "en_US"), timeZone: .gmt)
             .month(.abbreviated).day().year())

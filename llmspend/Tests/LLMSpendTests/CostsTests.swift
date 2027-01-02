@@ -295,6 +295,8 @@ Feb 2, 2024\tAvailable\t$1,000.00 / $1,250.00\tJan 1, 2025
     try tracker.importCredits(sampleGrants)
     #expect(store.readCredits()?.available == Decimal(string: "1125.40"))
     #expect(!tracker.creditsExpired)
+    #expect(tracker.dailyTarget?.usd(showCents: true) == "$3.67")
+    #expect(tracker.dailyTarget?.roundedUSD == "$4")
     clock = try #require(tracker.credits?.firstExpiry)
     #expect(tracker.creditsExpired)
     clock = date
@@ -304,4 +306,15 @@ Feb 2, 2024\tAvailable\t$1,000.00 / $1,250.00\tJan 1, 2025
     try tracker.importCredits(sampleGrants)
     tracker.disconnect()
     #expect(store.readCredits() == nil)
+}
+
+@Test func creditTargetUsesUTCDays() throws {
+    let table = """
+    Received\tState\tBalance\tExpires
+    Feb 1, 2024\tAvailable\t$30.00 / $35.00\tMar 1, 2024
+    """
+    let snapshot = try CreditSnapshot(table: table, now: date)
+    #expect(snapshot.dailyTarget(at: date.addingTimeInterval(-86400)) == 15)
+    #expect(snapshot.dailyTarget(at: date) == 30)
+    #expect(snapshot.dailyTarget(at: date.addingTimeInterval(1)) == nil)
 }

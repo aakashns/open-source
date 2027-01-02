@@ -41,7 +41,7 @@ To check connectivity without printing spend, IDs or names, quit the app and run
 
 Click **Import credits** beside Disconnect. In [OpenAI Billing](https://platform.openai.com/settings/organization/billing/credit-grants), verify the organization and copy the entire English USD table including its headings. Paste it into the app and click **Import**.
 
-The dated snapshot sums available balances and shows the expiry of the largest remaining grant. Ties use the earliest expiry. The app saves only the balance, import time and relevant dates in an owner-only file. It clears the snapshot when you disconnect or replace the key.
+The footer shows total available credits, the expiry of the largest remaining grant and a daily spending target. The target divides the imported balance by the UTC days remaining, including today and excluding the expiry date. Hover to see when you imported the balance. Ties use the earliest expiry. The app saves only the balance, import time and relevant dates in an owner-only file. It clears the snapshot when you disconnect or replace the key.
 
 The 60-second refresh covers spend only. Click the balance to reimport after usage or changes to grants. From the first expiry date, the app prompts for a new import instead of showing the old balance.
 

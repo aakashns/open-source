@@ -130,6 +130,8 @@ final class Tracker {
         credits = nil
     }
 
+    var dailyTarget: Decimal? { credits?.dailyTarget(at: now()) }
+
     var creditsExpired: Bool {
         guard let expiry = credits?.firstExpiry else { return false }
         return now() >= expiry
