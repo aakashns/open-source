@@ -32,11 +32,13 @@ The default local build is ad hoc signed and keeps your API key in memory only u
 3. Allow Microphone for recording, then Accessibility for paste and Return. If Murmur is missing from the Accessibility list, drag the app icon from the setup window into the list or use **+** to select the running copy. Enable Input Monitoring only if Murmur still asks for it to detect Fn and Escape. Choose **Quit & Reopen** if macOS asks. The setup window closes when Murmur is ready.
 4. Close the panel and click a text field. Tap Fn, say a short phrase and finish with Shift + Fn to paste without submitting. The same panel offers recording, discard, model and permission controls. Use **OpenAI → Manage** to change your API key or withdraw consent.
 
+Choose **Microphone** above **Model** in the menu bar panel. **System Default** follows your Mac’s input when each recording starts. Choose a specific microphone to use it only in Murmur. If it disconnects, reconnect it or choose another input before dictating.
+
 Other Fn combinations and holds longer than 650 ms are ignored. If the frontmost app changes, secure input is active, or a key or mouse click intervenes, Murmur leaves the result on the clipboard for manual paste. The sandbox prevents direct inspection of another app’s text field. Programmatic focus changes within an app can go undetected. macOS cannot confirm whether a paste was accepted.
 
 ## Data and limits
 
-- TestFlight, App Store and other builds with a signed application identifier save the API key in Murmur’s private Data Protection Keychain access group on this Mac. The key is available only while unlocked. Murmur disables authentication dialogs for all key operations. The model and consent preferences are saved in user defaults.
+- TestFlight, App Store and other builds with a signed application identifier save the API key in Murmur’s private Data Protection Keychain access group on this Mac. The key is available only while unlocked. Murmur disables authentication dialogs for all key operations. The microphone, model and consent preferences are saved in user defaults.
 - When upgrading from build 13 or earlier, enter your OpenAI API key once more. Murmur leaves the previous login Keychain item untouched to avoid a password prompt. To remove the old copy, open Keychain Access, select **login** and look for service `sh.aak.murmur` and account `OpenAI API key`.
 - Recording uses a temporary, private M4A file. Murmur removes the file on stop or discard. Discard before stopping to avoid uploading. Cancelling an in-flight request cannot retract audio already sent.
 - The [OpenAI transcription endpoint](https://developers.openai.com/api/reference/resources/audio/subresources/transcriptions/methods/create/) uses your API account. Keep recordings below 25 MB. There is no local history or recovery after a failed upload.

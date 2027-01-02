@@ -77,8 +77,21 @@ final class App: NSObject, NSApplicationDelegate, NSWindowDelegate {
         return true
     }
 
+    func applicationShouldTerminate(_ sender: NSApplication) -> NSApplication.TerminateReply {
+        guard recorder != nil || upload != nil else { return .terminateNow }
+        // Give the capture session time to close and remove its temporary file.
+        keyboard.stop()
+        metering?.cancel()
+        upload?.cancel()
+        Task { [recorder, upload] in
+            await recorder?.discard()
+            await upload?.value
+            sender.reply(toApplicationShouldTerminate: true)
+        }
+        return .terminateLater
+    }
+
     func applicationWillTerminate(_ notification: Notification) {
-        cancel()
         keyboard.stop()
         permissionCheck?.cancel()
     }
@@ -275,92 +288,97 @@ final class App: NSObject, NSApplicationDelegate, NSWindowDelegate {
             showPanel()
             return
         }
-        do {
-            recorder = try Recorder()
-            bubble.show(.recording)
-            updateIcon()
-            metering = Task {
-                while !Task.isCancelled, let recorder = self.recorder {
-                    guard recorder.isRecording else {
-                        if recorder.reachedLimit {
-                            stop(recorder, atLimit: true)
-                        } else {
-                            cancel()
-                            bubble.show(.notice("Recording interrupted. Check your microphone."))
-                        }
-                        return
-                    }
-                    let seconds = recorder.seconds
-                    if seconds != bubble.seconds { bubble.seconds = seconds }
-                    bubble.meter.sample(recorder.level())
-                    item.button?.image = Waveform.menuIcon(heights: bubble.meter.heights)
-                    try? await Task.sleep(for: .milliseconds(33))
-                }
+        let recording = Recorder()
+        recorder = recording
+        let microphoneID = UserDefaults.standard.string(forKey: Microphone.preference) ?? Microphone.system.id
+        updateIcon()
+        metering = Task {
+            do {
+                try await recording.start(microphoneID: microphoneID)
+            } catch {
+                guard !Task.isCancelled else { return }
+                recorder = nil
+                updateIcon()
+                bubble.show(.notice((error as? DictationError ?? .noAudio).localizedDescription))
+                return
             }
-        } catch {
-            bubble.show(.notice("Couldn’t record. Check your microphone."))
+            guard !Task.isCancelled else { return }
+            bubble.show(.recording)
+            while !Task.isCancelled {
+                let sample = await recording.sample()
+                guard !Task.isCancelled else { return }
+                if let end = sample.end {
+                    if end == .limit {
+                        stop(recording)
+                    } else {
+                        cancel()
+                        bubble.show(.notice("Recording interrupted. Check your microphone."))
+                    }
+                    return
+                }
+                if sample.seconds != bubble.seconds { bubble.seconds = sample.seconds }
+                bubble.meter.sample(sample.level)
+                item.button?.image = Waveform.menuIcon(heights: bubble.meter.heights)
+                try? await Task.sleep(for: .milliseconds(33))
+            }
         }
     }
 
-    private func stop(_ recording: Recorder, atLimit: Bool = false, submit: Bool = false) {
+    private func stop(_ recording: Recorder, submit: Bool = false) {
         metering?.cancel()
         recorder = nil
         guard setup.allowOpenAI else {
-            recording.discard()
+            Task { await recording.discard() }
             bubble.show(.notice("Recording discarded. OpenAI access is off."))
             updateIcon()
             return
         }
-        // At the limit the user may be away or in an unrelated app.
-        let copyOnly = atLimit || (!recording.isRecording && recording.reachedLimit)
         let target = PasteTarget(keyboard: keyboard)
-        bubble.show(submit && !copyOnly ? .transcribingAndSubmitting : .transcribing)
-        do {
-            let audio = try recording.finish()
-            guard let key = try setup.apiKey.read() else {
-                setup.hasKey = false
-                bubble.show(.idle)
-                showPanel()
-                updateIcon()
-                return
-            }
-            let model = Model.selected
-            upload = Task {
+        bubble.show(submit ? .transcribingAndSubmitting : .transcribing)
+        upload = Task {
+            do {
+                // At the limit the user may be away or in an unrelated app.
+                let (audio, copyOnly) = try await recording.finish()
                 guard !Task.isCancelled else { return }
-                do {
-                    let text = try await Transcription.send(audio: audio, key: key, model: model)
-                    guard !Task.isCancelled else { return }
-                    if let reason = try target.deliver(text, copyOnly: copyOnly) {
-                        bubble.show(.notice("\(reason.rawValue). Copied · ⌘V to paste"))
-                    } else if submit {
-                        // Escape cancels the task during this pause. Recheck the
-                        // destination before Return, even after a successful paste.
-                        try await Task.sleep(for: .milliseconds(180))
-                        try Task.checkCancellation()
-                        if let reason = target.submit() {
-                            bubble.show(.notice("\(reason.rawValue). Return skipped."))
-                        } else {
-                            bubble.show(.idle)
-                        }
+                guard let key = try setup.apiKey.read() else {
+                    setup.hasKey = false
+                    upload = nil
+                    bubble.show(.idle)
+                    showPanel()
+                    updateIcon()
+                    return
+                }
+                let model = Model.selected
+                let text = try await Transcription.send(audio: audio, key: key, model: model)
+                guard !Task.isCancelled else { return }
+                if let reason = try target.deliver(text, copyOnly: copyOnly) {
+                    bubble.show(.notice("\(reason.rawValue). Copied · ⌘V to paste"))
+                } else if submit {
+                    // Escape cancels the task during this pause. Recheck the
+                    // destination before Return, even after a successful paste.
+                    try await Task.sleep(for: .milliseconds(180))
+                    try Task.checkCancellation()
+                    if let reason = target.submit() {
+                        bubble.show(.notice("\(reason.rawValue). Return skipped."))
                     } else {
                         bubble.show(.idle)
                     }
-                } catch {
-                    guard !Task.isCancelled else { return }
-                    bubble.show(.notice(error.localizedDescription))
+                } else {
+                    bubble.show(.idle)
                 }
-                upload = nil
-                updateIcon()
+            } catch {
+                guard !Task.isCancelled else { return }
+                bubble.show(.notice(error.localizedDescription))
             }
-        } catch {
-            bubble.show(.notice(error.localizedDescription))
+            upload = nil
+            updateIcon()
         }
         updateIcon()
     }
 
     @objc private func cancel() {
         metering?.cancel()
-        recorder?.discard()
+        if let recorder { Task { await recorder.discard() } }
         recorder = nil
         upload?.cancel()
         upload = nil
