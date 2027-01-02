@@ -36,6 +36,25 @@ struct MenuAmount: View {
 final class Launch: NSObject, NSApplicationDelegate {
     let tracker = Tracker()
     private var setupWindow: NSWindow?
+    private var creditsWindow: NSWindow?
+
+    private func showCredits() {
+        popover.performClose(nil)
+        if let creditsWindow, creditsWindow.isVisible {
+            creditsWindow.makeKeyAndOrderFront(nil)
+            NSApp.activate(ignoringOtherApps: true)
+            return
+        }
+        let window = NSWindow(contentViewController: NSHostingController(
+            rootView: CreditImport(tracker: tracker) { [weak self] in self?.creditsWindow?.close() }))
+        window.title = "Import OpenAI credits"
+        window.styleMask = [.titled, .closable]
+        window.isReleasedWhenClosed = false
+        window.center()
+        window.makeKeyAndOrderFront(nil)
+        NSApp.activate(ignoringOtherApps: true)
+        creditsWindow = window
+    }
 
     private let item = NSStatusBar.system.statusItem(withLength: NSStatusItem.variableLength)
     private let popover = NSPopover()
@@ -66,7 +85,7 @@ final class Launch: NSObject, NSApplicationDelegate {
         item.button?.action = #selector(toggle)
         item.button?.toolTip = "OpenAI Spend · Month to date in USD"
         popover.behavior = .transient
-        popover.contentViewController = NSHostingController(rootView: Panel(tracker: tracker))
+        popover.contentViewController = NSHostingController(rootView: Panel(tracker: tracker, showCredits: { [weak self] in self?.showCredits() }))
         updateTitle()
         Task {
             await tracker.refresh()
@@ -77,11 +96,15 @@ final class Launch: NSObject, NSApplicationDelegate {
                 } else {
                     print(tracker.failure?.rawValue ?? "No key configured.")
                 }
+                print("Credit snapshot loaded: \(tracker.credits != nil).")
                 NSApp.terminate(nil)
                 return
             }
             tracker.start()
-            guard !tracker.connected else { return }
+            if tracker.connected {
+                if CommandLine.arguments.contains("--import-credits") { showCredits() }
+                return
+            }
             let window = NSWindow(contentViewController: NSHostingController(
                 rootView: Panel(tracker: tracker, onboarding: true)))
             window.title = "OpenAI Spend"
@@ -103,6 +126,7 @@ final class Launch: NSObject, NSApplicationDelegate {
 struct Panel: View {
     let tracker: Tracker
     var onboarding = false
+    var showCredits: () -> Void = {}
     @AppStorage("showCents") private var showCents = false
     @State private var editing = false
     @State private var credential = ""
@@ -152,8 +176,12 @@ struct Panel: View {
                     Button("Replace key") { editing = true }
                     Button("Disconnect") { removing = true }
                         .confirmationDialog("Remove the Admin key from this Mac?", isPresented: $removing) {
-                            Button("Disconnect", role: .destructive) { tracker.disconnect() }
+                            Button("Disconnect", role: .destructive) {
+                                tracker.disconnect()
+                            }
                         }
+                    CreditSummary(tracker: tracker, showCents: showCents, action: showCredits)
+                        .padding(.leading, 6)
                 }
                 Spacer()
                 Button("Quit") { NSApp.terminate(nil) }.keyboardShortcut("q")

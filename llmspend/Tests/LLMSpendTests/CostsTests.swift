@@ -109,7 +109,7 @@ func errors(code: Int) async {
         let json = #"{"data":[\#(buckets.joined(separator: ","))]}"#
         return (Data(json.utf8), 200)
     }
-    var clock = date
+    var clock = date.addingTimeInterval(-3600)
     let tracker = Tracker(store: store, costs: costs, now: { clock })
     await tracker.refresh(replacement: "fixture")
     #expect(tracker.title == "$125")
@@ -122,6 +122,7 @@ func errors(code: Int) async {
     clock.addTimeInterval(2)
     #expect(tracker.updateLabel == "UTC • 3s ago")
     #expect(tracker.report?.label("key_demoA") == "Production reporting service 2026")
+    try tracker.importCredits(sampleGrants)
     _ = NSApplication.shared
     let suite = "sh.aak.llmspend.tests." + UUID().uuidString
     let preferences = try #require(UserDefaults(suiteName: suite))
@@ -265,4 +266,42 @@ func errors(code: Int) async {
     #expect(Set(report.week.amounts.keys) == Set((1...7).map { "day-\($0)" }))
     #expect(report.today.amounts == ["day-0": 1])
     #expect(report.month.total == 9)
+}
+
+private let sampleGrants = """
+Received\tState\tBalance\tExpires
+Jan 1, 2024\tExpired\t$299.00 / $300.00\tFeb 1, 2024
+Feb 1, 2024\tAvailable\t$125.40 / $2,500.00\tDec 1, 2024
+Feb 2, 2024\tAvailable\t$1,000.00 / $1,250.00\tJan 1, 2025
+"""
+
+@Test func creditGrants() throws {
+    let credits = try CreditSnapshot(table: sampleGrants, now: date)
+    #expect(credits.available == Decimal(string: "1125.40"))
+    #expect(try #require(credits.largestExpiry) > #require(credits.firstExpiry))
+    let tie = try CreditSnapshot(table: sampleGrants.replacingOccurrences(of: "$125.40", with: "$1,000.00"), now: date)
+    #expect(tie.largestExpiry == tie.firstExpiry)
+    #expect(throws: CreditSnapshot.ImportError.self) {
+        try CreditSnapshot(table: sampleGrants + "\ninvalid", now: date)
+    }
+}
+
+@MainActor @Test func creditLifecycle() async throws {
+    let store = CredentialStore(directory: URL.temporaryDirectory.appending(path: UUID().uuidString))
+    defer { try? FileManager.default.removeItem(at: store.directory) }
+    var clock = date
+    let tracker = Tracker(store: store, costs: Costs { _ in (Data(last.utf8), 200) }, now: { clock })
+    await tracker.refresh(replacement: "fixture")
+    try tracker.importCredits(sampleGrants)
+    #expect(store.readCredits()?.available == Decimal(string: "1125.40"))
+    #expect(!tracker.creditsExpired)
+    clock = try #require(tracker.credits?.firstExpiry)
+    #expect(tracker.creditsExpired)
+    clock = date
+    await tracker.refresh(replacement: "replacement")
+    #expect(store.readCredits() == nil)
+    #expect(tracker.credits == nil)
+    try tracker.importCredits(sampleGrants)
+    tracker.disconnect()
+    #expect(store.readCredits() == nil)
 }

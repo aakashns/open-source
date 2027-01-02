@@ -16,6 +16,7 @@ extension Decimal {
 
 @MainActor @Observable
 final class Tracker {
+    private(set) var credits: CreditSnapshot?
     private(set) var report: Dashboard?
     private(set) var failure: Failure?
     private(set) var busy = false
@@ -94,6 +95,7 @@ final class Tracker {
             }
             guard result.period.today == Period(now()).today else { throw Failure.incomplete }
             if replacement != nil { try store.save(key) }
+            credits = store.readCredits()
             connected = true
             let changed = replacement != nil || Set(result.keys) != Set(report?.keys ?? [])
             if replacement == nil { result.names = report?.names ?? [:] }
@@ -116,10 +118,28 @@ final class Tracker {
         }
     }
 
+    func importCredits(_ table: String) throws {
+        guard connected, !busy else { throw Failure.storage }
+        let snapshot = try CreditSnapshot(table: table, now: now())
+        try store.saveCredits(snapshot)
+        credits = snapshot
+    }
+
+    func clearCredits() throws {
+        try store.clearCredits()
+        credits = nil
+    }
+
+    var creditsExpired: Bool {
+        guard let expiry = credits?.firstExpiry else { return false }
+        return now() >= expiry
+    }
+
     func disconnect() {
         guard !busy else { return }
         do {
             try store.remove()
+            credits = nil
             lookup?.cancel()
             connected = false
             report = nil
