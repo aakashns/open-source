@@ -29,8 +29,9 @@ jobs:
     steps:
       - uses: actions/checkout@v7
       - run: npm install --no-save --no-package-lock playwright@1.66.0
-      - run: npx playwright install --with-deps --no-shell chromium
+      - run: npx playwright install --with-deps --no-shell chromium webkit
       - run: node --test deaddict/test-extension.cjs
+      - run: node --test deaddict/safari/test.cjs
 
   check:
     runs-on: ubuntu-24.04

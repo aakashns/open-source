@@ -10,7 +10,8 @@ async function restore() {
   if (!saved[blockKey]) location.replace(host ? original : "https://www.youtube.com/");
 }
 
-chrome.storage.local.onChanged.addListener(changes => {
+chrome.storage.onChanged.addListener((changes, area) => {
+  if (area !== "local") return;
   if (blockKey in changes) restore();
 });
 restore();

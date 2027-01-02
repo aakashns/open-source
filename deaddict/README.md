@@ -1,8 +1,10 @@
 # Deaddict
 
-Block YouTube, Hacker News or Lobsters in Chrome, or hide individual distractions.
+Block YouTube, Hacker News or Lobsters in Chrome or Safari, or hide individual distractions.
 
 [Add to Chrome](https://chromewebstore.google.com/detail/deaddict/pebkiaddpejebocpdmbajdadpmegoohp) · [Website](https://deaddict.aak.sh/)
+
+For iPhone and Mac, follow the [Safari setup, testing and App Store guide](safari/README.md).
 
 ## Local development in Chrome
 
@@ -35,9 +37,9 @@ With **Show Timer** on, only the visible, unblocked tab in the foreground window
 
 Once you unblock YouTube, Deaddict hides the home and subscriptions feeds, Shorts, recommendations beside the player, end screen suggestions, the notification bell, search suggestions, comments and live chat. Opening a hidden Shorts link sends you to YouTube Home. Search and regular video links still work.
 
-The YouTube controls target desktop www.youtube.com. It hides page elements and leaves YouTube’s autoplay setting alone. YouTube layout experiments can affect individual controls.
+The YouTube controls target www.youtube.com and, in Safari, m.youtube.com. It hides page elements and leaves YouTube’s autoplay setting alone. YouTube layout experiments can affect individual controls.
 
-Settings and the latest daily total for each enabled timer stay in Chrome’s local extension storage. No account, analytics, external services, or build step.
+Settings and the latest daily total for each enabled timer stay in your browser’s local extension storage. No account, analytics or external services.
 
 ## Website and releases
 

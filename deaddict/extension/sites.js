@@ -53,9 +53,28 @@ globalThis.deaddictSites = (() => {
   }
 
   // Keep YouTube's original storage keys across upgrades.
-  return {
+  const sites = {
     "www.youtube.com": site("YouTube", youtube, "blocked", "youtubeTimer"),
     "news.ycombinator.com": hackerNews,
     "lobste.rs": lobsters
   };
+  if (chrome.runtime.getURL("").startsWith("safari-web-extension:")) {
+    // iPhone Safari normally lands on the mobile renderer, even for www links.
+    const mobile = {
+      related: "ytm-watch-next-secondary-results-renderer, ytm-item-section-renderer[data-content-type='related'], ytm-item-section-renderer[section-identifier='related-items']",
+      comments: "ytm-comment-section-renderer, ytm-comments-entry-point-header-renderer, ytm-comment-thread-renderer, ytm-engagement-panel-section-list-renderer[target-id*='comments']",
+      chat: "ytm-live-chat-frame, ytm-live-chat-replay, ytm-engagement-panel-section-list-renderer[target-id*='live-chat']",
+      end: "ytm-endscreen, ytm-player-endscreen, ytm-autonav-endscreen",
+      home: "[tab-identifier='FEwhat_to_watch']",
+      shorts: "ytm-reel-shelf-renderer, ytm-shorts, div.pivot-shorts, ytm-pivot-bar-item-renderer:has(a[href^='/shorts']), ytm-video-with-context-renderer:has(a[href^='/shorts/'])",
+      subscriptions: "[tab-identifier='FEsubscriptions']",
+      notifications: "ytm-notification-topbar-button-renderer, ytm-mobile-topbar-renderer a[href^='/feed/notifications']",
+      suggestions: "ytm-search-suggestion-renderer, ytm-search-suggestions, .searchbox-dropdown"
+    };
+    for (const feature of sites["www.youtube.com"].features) {
+      if (mobile[feature[0]]) feature[2] += ", " + mobile[feature[0]];
+    }
+    sites["m.youtube.com"] = sites["www.youtube.com"];
+  }
+  return sites;
 })();
