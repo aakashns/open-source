@@ -140,7 +140,8 @@ struct Panel: View {
                 if tracker.busy { ProgressView().controlSize(.small) }
                 if !editing, tracker.report != nil {
                     TimelineView(.periodic(from: .now, by: 1)) { _ in
-                        Text(tracker.updateLabel)
+                        Text(tracker.stale ? "UTC • 7D excludes today • Stale" : "UTC • 7D excludes today")
+                            .help(tracker.updateLabel)
                             .font(.caption).monospacedDigit()
                             .foregroundStyle(tracker.stale ? Color.orange : .secondary)
                     }

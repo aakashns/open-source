@@ -48,3 +48,9 @@ The 60-second refresh covers spend only. Click the balance to reimport after usa
 ## Test
 
 Run `swift test` from this directory. Tests use synthetic responses and isolated temporary directories. To capture the sample panel, run `MENU_PNG=/tmp/menu.png PANEL_PNG=/tmp/panel.png CENTS_PNG=/tmp/cents.png swift test`.
+
+## Mac App Store build
+
+The Xcode project builds a sandboxed universal app. Set the marketing version in `LLMSpend.xcconfig` to match `VERSION` and increment the build number for repeat uploads. Run `DEVELOPMENT_TEAM=YOUR_TEAM_ID ./archive.sh` with a configured Xcode account. Use Xcode Organizer to distribute the resulting archive. The sandboxed build has its own Application Support directory and requires a separate connection.
+
+[Privacy and support](https://llmspend.aak.sh/privacy/)

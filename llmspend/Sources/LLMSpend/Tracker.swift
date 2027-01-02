@@ -29,7 +29,7 @@ final class Tracker {
         let seconds = max(0, Int(now().timeIntervalSince(updatedAt)))
         let age = seconds < 60 ? "\(seconds)s" :
             seconds < 3600 ? "\(seconds / 60)m" : "\(seconds / 3600)h"
-        return "UTC • \(age) ago" + (stale ? " • Stale" : "")
+        return "Last refreshed \(age) ago"
     }
 
     private var timer: Timer?

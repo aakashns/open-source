@@ -121,11 +121,11 @@ func errors(code: Int) async {
     #expect(tracker.report?.columns.map { $0.0 } == ["Feb", "7D", "Today"])
     #expect(tracker.report?.columns.map { $0.1.total.roundedUSD } == ["$125", "$27", "$5"])
     await tracker.lookup?.value
-    #expect(tracker.updateLabel == "UTC • 0s ago")
+    #expect(tracker.updateLabel == "Last refreshed 0s ago")
     clock.addTimeInterval(1)
-    #expect(tracker.updateLabel == "UTC • 1s ago")
+    #expect(tracker.updateLabel == "Last refreshed 1s ago")
     clock.addTimeInterval(2)
-    #expect(tracker.updateLabel == "UTC • 3s ago")
+    #expect(tracker.updateLabel == "Last refreshed 3s ago")
     #expect(tracker.report?.label("key_demoA") == "Production reporting service 2026")
     try tracker.importCredits(sampleGrants)
     _ = NSApplication.shared
@@ -154,11 +154,11 @@ func errors(code: Int) async {
     }
     #expect(tracker.title == "$125")
     clock.addTimeInterval(57)
-    #expect(tracker.updateLabel == "UTC • 1m ago")
+    #expect(tracker.updateLabel == "Last refreshed 1m ago")
     clock.addTimeInterval(60)
-    #expect(tracker.updateLabel == "UTC • 2m ago • Stale")
+    #expect(tracker.updateLabel == "Last refreshed 2m ago")
     clock.addTimeInterval(3480)
-    #expect(tracker.updateLabel == "UTC • 1h ago • Stale")
+    #expect(tracker.updateLabel == "Last refreshed 1h ago")
 }
 
 @Test func newMonthIncludesPriorDays() async throws {
