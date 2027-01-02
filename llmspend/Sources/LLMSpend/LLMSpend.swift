@@ -16,7 +16,7 @@ struct MenuAmount: View {
 
     var body: some View {
         HStack(alignment: .center, spacing: 3) {
-            Image(systemName: "sparkles").font(.system(size: 12, weight: .medium)).offset(y: 0.5)
+            Image(systemName: "sparkle").font(.system(size: 12, weight: .medium)).offset(y: 0.5)
             Text(title).font(.system(size: 13, weight: .medium)).monospacedDigit()
         }
         .fixedSize()
@@ -110,7 +110,7 @@ struct Panel: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 14) {
             HStack {
-                Label("LLM Spend", systemImage: "sparkles").font(.headline)
+                Label("LLM Spend", systemImage: "sparkle").font(.headline)
                 Spacer()
                 if tracker.busy { ProgressView().controlSize(.small) }
                 if !onboarding {
