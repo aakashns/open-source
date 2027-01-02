@@ -3,8 +3,8 @@ import Testing
 @testable import LLMSpend
 
 private let date = Date(timeIntervalSince1970: 1709251199) // Feb 29 2024 23:59:59 UTC
-private let first = #"{"data":[{"results":[{"amount":{"currency":"usd","value":0.003},"api_key_id":"a"},{"amount":{"currency":"usd","value":2},"api_key_id":null}]}],"has_more":true,"next_page":"page/2"}"#
-private let last = #"{"data":[{"results":[{"amount":{"currency":"usd","value":0.003},"api_key_id":"a"},{"amount":{"currency":"usd","value":-1},"api_key_id":"b"}]}],"next_page":null}"#
+private let first = #"{"data":[{"start_time":1709164800,"end_time":1709251200,"results":[{"amount":{"currency":"usd","value":0.003},"api_key_id":"a"},{"amount":{"currency":"usd","value":2},"api_key_id":null}]}],"has_more":true,"next_page":"page/2"}"#
+private let last = #"{"data":[{"start_time":1709164800,"end_time":1709251200,"results":[{"amount":{"currency":"usd","value":0.003},"api_key_id":"a"},{"amount":{"currency":"usd","value":-1},"api_key_id":"b"}]}],"next_page":null}"#
 
 @Test func leapMonthAndPagination() async throws {
     let costs = Costs { request in
@@ -21,23 +21,23 @@ private let last = #"{"data":[{"results":[{"amount":{"currency":"usd","value":0.
         return (Data((second ? last : first).utf8), 200)
     }
     let report = try await costs.fetch(key: "fixture", period: Period(date))
-    #expect(report.charges == ["a": 0.006, "b": -1, "": 2])
-    #expect(report.total.usd == "$1.01")
+    #expect(report.month.amounts == ["a": 0.006, "b": -1, "": 2])
+    #expect(report.month.total.usd == "$1.01")
     #expect(Period(date.addingTimeInterval(1)).start == 1709251200)
 }
 
 @Test func fallback() async throws {
     let costs = Costs { request in
         if request.url?.query?.contains("group_by") == true { return (Data(), 400) }
-        return (Data(#"{"data":[{"results":[{"amount":{"value":99,"currency":"USD"}}]}]}"#.utf8), 200)
+        return (Data(#"{"data":[{"start_time":1709164800,"end_time":1709251200,"results":[{"amount":{"value":99,"currency":"USD"}}]}]}"#.utf8), 200)
     }
     let report = try await costs.fetch(key: "fixture", period: Period(date))
     #expect(!report.grouped)
-    #expect(report.total == 99)
+    #expect(report.month.total == 99)
 }
 
 @Test(arguments: [first, last.replacingOccurrences(of: "usd", with: "eur"),
-                  #"{"data":[],"has_more":true}"#, #"{"data":[{"results":[{}]}]}"#, "bad response"])
+                  #"{"data":[],"has_more":true}"#, #"{"data":[{"start_time":1709164800,"end_time":1709251200,"results":[{}]}]}"#, "bad response"])
 func incomplete(body: String) async {
     let costs = Costs { _ in (Data(body.utf8), 200) }
     await #expect(throws: Failure.incomplete) {
@@ -89,12 +89,31 @@ func errors(code: Int) async {
 @MainActor @Test func renderPanel() async throws {
     let store = Keychain(service: "sh.aak.llmspend.tests." + UUID().uuidString)
     defer { try? store.remove() }
-    let costs = Costs { _ in
-        (Data(#"{"data":[{"results":[{"amount":{"currency":"usd","value":81.20},"api_key_id":"key_demoA"},{"amount":{"currency":"usd","value":39.52},"api_key_id":"key_demoB"},{"amount":{"currency":"usd","value":3.80}}]}]}"#.utf8), 200)
+    let costs = Costs { request in
+        let url = try #require(request.url)
+        if url.path.hasSuffix("/projects") {
+            return (Data(#"{"data":[{"id":"proj_demo"}],"has_more":false}"#.utf8), 200)
+        }
+        if url.path.hasSuffix("/api_keys") {
+            return (Data(#"{"data":[{"id":"key_demoA","name":"Production"},{"id":"key_demoB","name":"Playground"}],"has_more":false}"#.utf8), 200)
+        }
+        func bucket(_ day: Int, _ a: String, _ b: String, _ other: String) -> String {
+            #"{"start_time":\#(day),"end_time":\#(day + 86400),"results":[{"amount":{"currency":"usd","value":\#(a)},"api_key_id":"key_demoA"},{"amount":{"currency":"usd","value":\#(b)},"api_key_id":"key_demoB"},{"amount":{"currency":"usd","value":\#(other)}}]}"#
+        }
+        let buckets = [
+            bucket(1706745600, "60.55", "30.12", "2.80"),
+            bucket(1708732800, "13.50", "6.20", "0.70"),
+            bucket(1709078400, "4.08", "2.14", "0.10"),
+            bucket(1709164800, "3.07", "1.06", "0.20")
+        ]
+        let json = #"{"data":[\#(buckets.joined(separator: ","))]}"#
+        return (Data(json.utf8), 200)
     }
     let tracker = Tracker(store: store, costs: costs, now: { date })
     await tracker.refresh(replacement: "fixture")
-    #expect(tracker.title == "$124.52")
+    #expect(tracker.title == "Feb $124.52  7D $31.05  Yesterday $6.32  Today $4.33")
+    await tracker.lookup?.value
+    #expect(tracker.report?.label("key_demoA") == "Production")
     _ = NSApplication.shared
     let view = NSHostingView(rootView: Panel(tracker: tracker)
         .background(Color(white: 0.12)).environment(\.colorScheme, .dark))
@@ -103,11 +122,52 @@ func errors(code: Int) async {
     let window = NSWindow(contentRect: view.bounds, styleMask: .borderless, backing: .buffered, defer: false)
     window.contentView = view
     view.layoutSubtreeIfNeeded()
-    #expect(view.bounds.width == 354)
+    #expect(view.bounds.width == 590)
     if let path = ProcessInfo.processInfo.environment["PANEL_PNG"] {
         let rep = try #require(view.bitmapImageRepForCachingDisplay(in: view.bounds))
         view.cacheDisplay(in: view.bounds, to: rep)
         let data = try #require(rep.representation(using: .png, properties: [:]))
         try data.write(to: URL(fileURLWithPath: path))
     }
+}
+
+@Test func newMonthIncludesPriorDays() async throws {
+    let midnight = date.addingTimeInterval(1)
+    let period = Period(midnight)
+    #expect(period.today == period.start)
+    #expect(period.week == 1708732800)
+    let costs = Costs { request in
+        #expect(request.url?.query?.contains("start_time=1708732800") == true)
+        #expect(request.url?.query?.contains("bucket_width=1d") == true)
+        return (Data(last.utf8), 200)
+    }
+    let report = try await costs.fetch(key: "fixture", period: period)
+    #expect(report.keys.count == 2)
+    #expect(report.month.total == 0)
+    #expect(report.today.total == 0)
+    #expect(report.week.total == -0.997)
+    #expect(report.yesterday.total == report.week.total)
+    #expect(report.title.hasPrefix("Mar $0.00"))
+}
+
+@Test func directoryPaginationAndDuplicateNames() async {
+    let costs = Costs { request in
+        let url = try #require(request.url)
+        if url.path.hasSuffix("/projects") {
+            return (Data(#"{"data":[{"id":"proj_test"}],"has_more":false}"#.utf8), 200)
+        }
+        #expect(url.path == "/v1/organization/projects/proj_test/api_keys")
+        if url.query?.contains("after=key_abc") == true {
+            return (Data(#"{"data":[{"id":"key_def","name":"App"}],"has_more":false}"#.utf8), 200)
+        }
+        return (Data(#"{"data":[{"id":"key_abc","name":"App"}],"has_more":true,"last_id":"key_abc"}"#.utf8), 200)
+    }
+    var report = Dashboard(period: Period(date), grouped: true)
+    report.names = await costs.names(key: "fixture", ids: ["key_abc", "key_def"])
+    #expect(report.names.count == 2)
+    #expect(report.label("key_abc") != report.label("key_def"))
+    #expect(report.label("unknown") == "unknown")
+    #expect(report.label("") == "Unattributed")
+    let denied = Costs { _ in (Data(), 403) }
+    #expect(await denied.names(key: "fixture", ids: ["key_abc"]).isEmpty)
 }

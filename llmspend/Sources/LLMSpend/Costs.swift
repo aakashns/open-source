@@ -3,20 +3,22 @@ import Foundation
 struct Period: Equatable {
     let start: Int
     let end: Int
+    let today: Int
+    var yesterday: Int { today - 86400 }
+    var week: Int { today - 6 * 86400 }
+    var firstDay: Int { min(start, week) }
+    let month: String
 
     init(_ now: Date) {
         var calendar = Calendar(identifier: .gregorian)
         calendar.timeZone = .gmt
-        start = Int(calendar.dateInterval(of: .month, for: now)!.start.timeIntervalSince1970)
         end = Int(now.timeIntervalSince1970)
+        start = Int(calendar.dateInterval(of: .month, for: now)!.start.timeIntervalSince1970)
+        today = Int(calendar.startOfDay(for: now).timeIntervalSince1970)
+        let index = calendar.component(.month, from: now)
+        month = ["Jan", "Feb", "Mar", "Apr", "May", "Jun",
+                 "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"][index - 1]
     }
-}
-
-struct Report {
-    let period: Period
-    var grouped = true
-    var charges: [String: Decimal] = [:]
-    var total: Decimal { charges.values.reduce(0, +) }
 }
 
 enum Failure: String, Error {
@@ -34,6 +36,8 @@ private struct Page: Decodable {
     let has_more: Bool?
 
     struct Bucket: Decodable {
+        let start_time: Int
+        let end_time: Int
         let results: [Row]
     }
 
@@ -76,7 +80,7 @@ struct Costs {
         return (data, (response as? HTTPURLResponse)?.statusCode ?? 0)
     }
 
-    func fetch(key: String, period: Period) async throws -> Report {
+    func fetch(key: String, period: Period) async throws -> Dashboard {
         do {
             return try await load(key: key, period: period, grouped: true)
         } catch Failure.rejected {
@@ -84,12 +88,12 @@ struct Costs {
         }
     }
 
-    private func load(key: String, period: Period, grouped: Bool) async throws -> Report {
-        var report = Report(period: period, grouped: grouped)
-        guard period.end > period.start else { throw Failure.incomplete }
+    private func load(key: String, period: Period, grouped: Bool) async throws -> Dashboard {
+        var report = Dashboard(period: period, grouped: grouped)
         var query = [
-            URLQueryItem(name: "start_time", value: String(period.start)),
+            URLQueryItem(name: "start_time", value: String(period.firstDay)),
             URLQueryItem(name: "end_time", value: String(period.end)),
+            URLQueryItem(name: "bucket_width", value: "1d"),
             URLQueryItem(name: "limit", value: "31")
         ]
         if grouped { query.append(URLQueryItem(name: "group_by", value: "api_key_id")) }
@@ -111,9 +115,13 @@ struct Costs {
                 throw Failure.incomplete
             }
             for bucket in page.data {
+                let day = bucket.start_time
+                guard day >= period.firstDay, day < period.end, day % 86400 == 0,
+                      bucket.end_time == day + 86400 || bucket.end_time == period.end && day == period.today
+                else { throw Failure.incomplete }
                 for row in bucket.results {
                     guard row.amount.currency.lowercased() == "usd" else { throw Failure.incomplete }
-                    report.charges[row.api_key_id ?? "", default: 0] += row.amount.value
+                    report.add(row.amount.value, id: row.api_key_id ?? "", day: day)
                 }
             }
             guard let next = page.next_page else {

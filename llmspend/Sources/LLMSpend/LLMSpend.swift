@@ -25,6 +25,16 @@ final class Launch: NSObject, NSApplicationDelegate {
     func applicationDidFinishLaunching(_ notification: Notification) {
         Task {
             await tracker.refresh()
+            if CommandLine.arguments.contains("--check-connection") {
+                await tracker.lookup?.value
+                if let report = tracker.report {
+                    print("Costs connected. Grouped by key: \(report.grouped). Resolved key names: \(!report.names.isEmpty).")
+                } else {
+                    print(tracker.failure?.rawValue ?? "No key configured.")
+                }
+                NSApp.terminate(nil)
+                return
+            }
             tracker.start()
             guard !tracker.connected else { return }
             let window = NSWindow(contentViewController: NSHostingController(
@@ -88,14 +98,14 @@ struct Panel: View {
                 Button("Quit") { NSApp.terminate(nil) }.keyboardShortcut("q")
             }.disabled(tracker.busy)
         }
-        .padding(18).frame(width: 354)
+        .padding(18).frame(width: tracker.connected && !editing ? 590 : 354)
         .onDisappear { credential = ""; editing = false }
     }
 
     private var setup: some View {
         VStack(alignment: .leading, spacing: 10) {
             Text("Connect your OpenAI organization").font(.headline)
-            Text("Create a restricted Admin key with Usage API Scope set to Read. The verified key is saved in macOS Keychain.")
+            Text("Set Usage API Scope to Read on a restricted Admin key. For key names, also set Organization Administration to Read. The key is saved in macOS Keychain.")
                 .foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
             Link("Open Admin keys ↗", destination: URL(string: "https://platform.openai.com/settings/organization/admin-keys")!)
             SecureField("OpenAI Admin API key", text: $credential)
@@ -119,45 +129,60 @@ struct Panel: View {
 }
 
 struct Breakdown: View {
-    let report: Report
+    let report: Dashboard
     let stale: Bool
 
     var body: some View {
         let date = Date(timeIntervalSince1970: Double(report.period.end))
-        let month = date.formatted(Date.FormatStyle(timeZone: .gmt).month(.wide).year())
         let stamp = date.formatted(Date.FormatStyle(timeZone: .gmt).day().month().hour().minute())
-        VStack(alignment: .leading, spacing: 6) {
-            Text("OpenAI organization · " + month + " UTC").foregroundStyle(.secondary)
-            Text(report.total.usd).font(.system(size: 34, weight: .semibold)).monospacedDigit()
-                .lineLimit(1).minimumScaleFactor(0.55)
+        let keys = report.keys
+        HStack {
+            Text("OpenAI organization").font(.headline)
+            Spacer()
             Text((stale ? "Stale · " : "Updated ") + stamp + " UTC")
                 .font(.caption).foregroundStyle(stale ? Color.orange : .secondary)
         }
-        Divider()
-        if !report.grouped {
-            Text("Per-key breakdown unavailable. Total includes all charges.")
-        } else if report.charges.isEmpty {
-            Text("No charges reported this month.")
-        } else {
-            Text("By API key").font(.headline)
-            let keys = report.charges.keys.sorted {
-                if $0.isEmpty || $1.isEmpty { return !$0.isEmpty }
-                return report.charges[$0]! > report.charges[$1]!
+        HStack(spacing: 10) {
+            Text("API key").frame(maxWidth: .infinity, alignment: .leading)
+            ForEach(report.columns, id: \.0) { label, _ in
+                Text(label)
+                    .frame(width: 91, alignment: .trailing)
             }
+        }.font(.headline).foregroundStyle(.secondary)
+        row("Total", id: nil).font(.system(size: 17, weight: .semibold))
+        Divider()
+        if !keys.isEmpty {
             ScrollView {
                 VStack(spacing: 0) {
                     ForEach(keys, id: \.self) { id in
-                        HStack {
-                            Text(id.isEmpty ? "Unattributed" : id)
-                                .lineLimit(1).truncationMode(.middle).help(id)
-                            Spacer()
-                            Text(report.charges[id]!.usd).monospacedDigit().fixedSize()
-                        }.frame(height: 27)
+                        row(report.label(id), id: id).frame(height: 28)
                     }
                 }
-            }.frame(height: CGFloat(min(keys.count, 8) * 27))
+            }.frame(height: CGFloat(min(keys.count, 9) * 28))
+        } else if report.grouped {
+            Text("No charges reported in these periods.")
         }
-        Text("Reported USD costs may lag. Final invoice may differ.")
-            .font(.caption).foregroundStyle(.secondary)
+        VStack(alignment: .leading, spacing: 4) {
+            if !report.grouped {
+                Text("Per-key breakdown unavailable. Totals include all charges.")
+            }
+            if keys.contains(where: { !$0.isEmpty && report.names[$0] == nil }) {
+                Text("IDs shown where key names are unavailable.")
+            }
+            Text("All dates UTC · 7D includes today and the previous six days · Costs may lag.")
+        }.font(.caption).foregroundStyle(.secondary)
+    }
+
+    private func row(_ name: String, id: String?) -> some View {
+        HStack(spacing: 10) {
+            Text(name).lineLimit(1).truncationMode(.middle)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .help([name, id ?? ""].filter { !$0.isEmpty }.joined(separator: " · "))
+            ForEach(report.columns, id: \.0) { _, column in
+                let amount = id.map { (column.amounts[$0] ?? 0).usd } ?? column.total.usd
+                Text(amount).monospacedDigit().lineLimit(1).minimumScaleFactor(0.55)
+                    .frame(width: 91, alignment: .trailing)
+            }
+        }
     }
 }

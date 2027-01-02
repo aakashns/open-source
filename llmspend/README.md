@@ -1,10 +1,10 @@
 # LLM Spend
 
-See the current month’s OpenAI API spend for one organization in the macOS menu bar. Click the amount for charges by key ID, including a separate Unattributed row when OpenAI omits an ID. No project secrets or key selection needed.
+See OpenAI organization spend for the current month, seven days, yesterday and today side by side in your Mac menu bar. Click for the same breakdown by API key name and a separate Unattributed row when OpenAI omits an ID. No project secrets or key selection needed.
 
 [Website](https://llmspend.aak.sh/) · [OpenAI Costs API](https://developers.openai.com/api/reference/resources/admin/subresources/organization/subresources/usage/methods/costs)
 
-<img src="site/public/panel.png" alt="LLM Spend panel with fictional charges" width="354">
+<img src="site/public/panel.png" alt="LLM Spend panel with fictional charges" width="590">
 
 ## Install
 
@@ -20,18 +20,22 @@ open build
 Drag **LLM Spend.app** to Applications and open it. This local build is ad hoc signed. macOS may ask for Keychain permission again after a rebuild.
 
 1. In [OpenAI Admin keys](https://platform.openai.com/settings/organization/admin-keys), check the selected organization and create a dedicated Admin key.
-2. Choose **Restricted** and set **Usage API Scope** to **Read**. Leave the other permissions at **None**. A regular project key cannot read organization costs.
+2. Choose **Restricted** and set **Usage API Scope** to **Read**. For human-readable key names, also set **Organization Administration** to **Read**. This grants broader read access to organization metadata. Leave all other permissions at **None**. A regular project key cannot read organization costs.
 3. Paste the key into the secure setup field and click **Connect**. If you closed setup, click **$—** in the menu bar.
 
 LLM Spend verifies access before saving or replacing the credential in macOS Keychain. It sends requests directly to OpenAI. Reports stay in memory. **Disconnect** removes the local key. Revoke the credential separately in OpenAI settings when you stop using it.
 
-## Reading the amount
+## Reading the amounts
 
-- The app checks every five minutes and on manual refresh. The period starts on the first of each month at 00:00 UTC and ends at the request time.
+- The app checks every five minutes and on manual refresh. One [daily Costs query](https://developers.openai.com/api/reference/resources/admin/subresources/organization/subresources/usage/methods/costs) covers all four periods. Dates follow the [OpenAI dashboard’s UTC clock](https://help.openai.com/en/articles/10478918-reviewing-api-usage-and-costs).
+- The three-letter month starts on the first at midnight UTC. **7D** includes today and six preceding UTC dates, even across months. **Yesterday** covers the preceding UTC day. **Today** starts at midnight UTC. The columns overlap.
+- Names come from OpenAI’s project key directory and refresh hourly or when IDs change. Hover to see the ID. If a key is deleted, inaccessible or unnamed, its ID remains visible.
 - The total sums reported USD amounts across projects, including adjustments and unattributed charges. Each row rounds independently to cents. Only IDs with reported entries appear.
 - The Costs API can lag and the invoice may differ. This excludes ChatGPT subscriptions and other organizations.
 - If OpenAI rejects grouping by key, the app requests the organization total alone and marks the breakdown unavailable.
-- A warning next to an amount means the last report is stale. A dash means there is no current report. Failed pages, missing amounts and unsupported currencies invalidate the whole refresh. Previous-month totals are discarded on rollover.
+- A warning next to an amount means the last report is stale. A dash means there is no current report. Failed pages, missing amounts and unsupported currencies invalidate the whole refresh. Reports expire at UTC midnight.
+
+To check connectivity without printing spend, IDs or names, quit the app and run `"build/LLM Spend.app/Contents/MacOS/LLMSpend" --check-connection` from this directory.
 
 ## Test
 

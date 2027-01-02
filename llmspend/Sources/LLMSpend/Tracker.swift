@@ -9,12 +9,14 @@ extension Decimal {
 
 @MainActor @Observable
 final class Tracker {
-    private(set) var report: Report?
+    private(set) var report: Dashboard?
     private(set) var failure: Failure?
     private(set) var busy = false
     private(set) var connected = false
     private var lastAttempt: Date?
     private var timer: Timer?
+    private(set) var lookup: Task<Void, Never>?
+    private var lastLookup: Date?
     private let store: Keychain
     private let costs: Costs
     private let now: () -> Date
@@ -32,7 +34,7 @@ final class Tracker {
 
     var title: String {
         guard let report else { return failure != nil ? "$— ⚠" : busy ? "$…" : "$—" }
-        return report.total.usd + (stale ? " ⚠" : "")
+        return report.title + (stale ? " ⚠" : "")
     }
 
     func start() {
@@ -46,7 +48,7 @@ final class Tracker {
 
     @objc func tick() {
         let date = now()
-        let rollover = report.map { $0.period.start != Period(date).start } ?? false
+        let rollover = report.map { $0.period.today != Period(date).today } ?? false
         if rollover { report = nil }
         guard connected, !busy else { return }
         let elapsed = date.timeIntervalSince(lastAttempt ?? .distantPast)
@@ -68,23 +70,30 @@ final class Tracker {
                 return
             }
             if replacement == nil { connected = true }
-            // The API requires a nonempty interval, even when connecting at midnight.
-            let period = Period(now())
-            if period.start == period.end {
-                try await Task.sleep(for: .seconds(1))
-            }
             var result = try await costs.fetch(key: key, period: Period(now()))
-            // A request can finish after midnight or resume after sleep.
-            if result.period.start != Period(now()).start {
+            // Never present yesterday’s snapshot under today’s headings.
+            if result.period.today != Period(now()).today {
                 result = try await costs.fetch(key: key, period: Period(now()))
             }
-            guard result.period.start == Period(now()).start else { throw Failure.incomplete }
+            guard result.period.today == Period(now()).today else { throw Failure.incomplete }
             if replacement != nil { try store.save(key) }
             connected = true
+            let changed = replacement != nil || Set(result.keys) != Set(report?.keys ?? [])
+            if replacement == nil { result.names = report?.names ?? [:] }
             report = result
             failure = nil
+            if changed || now().timeIntervalSince(lastLookup ?? .distantPast) >= 3600 {
+                lookup?.cancel()
+                lastLookup = now()
+                let ids = Set(result.keys)
+                lookup = Task {
+                    let names = await costs.names(key: key, ids: ids)
+                    guard !Task.isCancelled else { return }
+                    report?.names = names
+                }
+            }
         } catch {
-            if report?.period.start != Period(now()).start { report = nil }
+            if report?.period.today != Period(now()).today { report = nil }
             failure = error as? Failure ?? .network
         }
     }
@@ -93,6 +102,7 @@ final class Tracker {
         guard !busy else { return }
         do {
             try store.remove()
+            lookup?.cancel()
             connected = false
             report = nil
             failure = nil
