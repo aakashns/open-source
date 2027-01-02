@@ -114,7 +114,7 @@ func errors(code: Int) async {
     await tracker.refresh(replacement: "fixture")
     #expect(tracker.title == "$125")
     #expect(tracker.report?.columns.map { $0.0 } == ["Feb", "7D", "Today"])
-    #expect(tracker.report?.columns.map { $0.1.total.roundedUSD } == ["$125", "$31", "$4"])
+    #expect(tracker.report?.columns.map { $0.1.total.roundedUSD } == ["$125", "$27", "$4"])
     await tracker.lookup?.value
     #expect(tracker.updateLabel == "Updated just now")
     clock.addTimeInterval(1)
@@ -143,9 +143,9 @@ func errors(code: Int) async {
     let midnight = date.addingTimeInterval(1)
     let period = Period(midnight)
     #expect(period.today == period.start)
-    #expect(period.week == 1708732800)
+    #expect(period.week == 1708646400)
     let costs = Costs { request in
-        #expect(request.url?.query?.contains("start_time=1708732800") == true)
+        #expect(request.url?.query?.contains("start_time=1708646400") == true)
         #expect(request.url?.query?.contains("bucket_width=1d") == true)
         return (Data(last.utf8), 200)
     }
@@ -234,4 +234,16 @@ func errors(code: Int) async {
         let data = try #require(NSBitmapImageRep(cgImage: cg).representation(using: .png, properties: [:]))
         try data.write(to: URL(fileURLWithPath: path))
     }
+}
+
+@Test func sevenFullDaysExcludeToday() {
+    let period = Period(date)
+    var report = Dashboard(period: period, grouped: true)
+    for daysAgo in 0...8 {
+        report.add(1, id: "day-\(daysAgo)", day: period.today - daysAgo * 86400)
+    }
+    #expect(report.week.total == 7)
+    #expect(Set(report.week.amounts.keys) == Set((1...7).map { "day-\($0)" }))
+    #expect(report.today.amounts == ["day-0": 1])
+    #expect(report.month.total == 9)
 }

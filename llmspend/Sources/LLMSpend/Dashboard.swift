@@ -15,7 +15,7 @@ struct Dashboard {
 
     mutating func add(_ amount: Decimal, id: String, day: Int) {
         if day >= period.start { month.amounts[id, default: 0] += amount }
-        if day >= period.week { week.amounts[id, default: 0] += amount }
+        if day >= period.week, day < period.today { week.amounts[id, default: 0] += amount }
         if day == period.today { today.amounts[id, default: 0] += amount }
     }
 

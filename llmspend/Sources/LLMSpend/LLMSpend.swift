@@ -147,6 +147,9 @@ struct Panel: View {
                         }
                 }
                 Spacer()
+                if tracker.connected && !editing {
+                    Text("UTC").font(.caption).foregroundStyle(.secondary)
+                }
                 Button("Quit") { NSApp.terminate(nil) }.keyboardShortcut("q")
             }.disabled(tracker.busy)
         }
@@ -205,14 +208,13 @@ struct Breakdown: View {
         } else if report.grouped {
             Text("No charges reported in these periods.")
         }
-        VStack(alignment: .leading, spacing: 4) {
+        Group {
             if !report.grouped {
                 Text("Per-key breakdown unavailable. Totals include all charges.")
             }
             if keys.contains(where: { !$0.isEmpty && report.names[$0] == nil }) {
                 Text("IDs shown where key names are unavailable.")
             }
-            Text("UTC · 7D includes today · Costs may lag.")
         }.font(.caption).foregroundStyle(.secondary)
     }
 

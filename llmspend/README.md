@@ -1,6 +1,6 @@
 # LLM Spend
 
-Your Mac menu bar shows the current month’s OpenAI organization spend rounded to the nearest dollar. Click to open OpenAI Spend and compare the month, seven days and today by key name. Charges without a key ID appear under Unattributed. No project secrets or key selection needed.
+Your Mac menu bar shows the current month’s OpenAI organization spend rounded to the nearest dollar. Click to open OpenAI Spend and compare the month, the previous seven full days and today by key name. Charges without a key ID appear under Unattributed. No project secrets or key selection needed.
 
 [Website](https://llmspend.aak.sh/) · [OpenAI Costs API](https://developers.openai.com/api/reference/resources/admin/subresources/organization/subresources/usage/methods/costs)
 
@@ -28,7 +28,7 @@ LLM Spend verifies access before saving or replacing the credential in `~/Librar
 ## Reading the amounts
 
 - The app checks every 60 seconds and on manual refresh. One [daily Costs query](https://developers.openai.com/api/reference/resources/admin/subresources/organization/subresources/usage/methods/costs) covers all three periods. Dates follow the [OpenAI dashboard’s UTC clock](https://help.openai.com/en/articles/10478918-reviewing-api-usage-and-costs).
-- The three-letter month starts on the first at midnight UTC. **7D** includes today and six preceding UTC dates, even across months. **Today** starts at midnight UTC. The columns overlap.
+- The three-letter month starts on the first at midnight UTC. **7D** covers the seven complete UTC dates before today, even across months. **Today** starts at midnight UTC.
 - Names come from OpenAI’s project key directory and refresh hourly or when IDs change. Hover to see the ID. If a key is deleted, inaccessible or unnamed, its ID remains visible.
 - The total sums reported USD amounts across projects, including adjustments and unattributed charges. Each row and total rounds independently to the nearest dollar after summing the original charges. Displayed rows can differ from the total. Only IDs with reported entries appear.
 - The Costs API can lag and the invoice may differ. This excludes ChatGPT subscriptions and other organizations.
