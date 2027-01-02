@@ -2,6 +2,14 @@ import AppKit
 import Observation
 
 extension Decimal {
+    var roundedUSD: String {
+        var value = self
+        var rounded = Decimal()
+        NSDecimalRound(&rounded, &value, 0, .up)
+        return rounded.formatted(.currency(code: "USD").precision(.fractionLength(0))
+            .locale(Locale(identifier: "en_US")))
+    }
+
     var usd: String {
         formatted(.currency(code: "USD").locale(Locale(identifier: "en_US")))
     }
@@ -17,11 +25,11 @@ final class Tracker {
     private var timer: Timer?
     private(set) var lookup: Task<Void, Never>?
     private var lastLookup: Date?
-    private let store: Keychain
+    private let store: CredentialStore
     private let costs: Costs
     private let now: () -> Date
 
-    init(store: Keychain = Keychain(), costs: Costs = Costs(), now: @escaping () -> Date = Date.init) {
+    init(store: CredentialStore = CredentialStore(), costs: Costs = Costs(), now: @escaping () -> Date = Date.init) {
         self.store = store
         self.costs = costs
         self.now = now
@@ -29,12 +37,12 @@ final class Tracker {
 
     var stale: Bool {
         guard let report else { return false }
-        return failure != nil || Int(now().timeIntervalSince1970) - report.period.end >= 600
+        return failure != nil || Int(now().timeIntervalSince1970) - report.period.end >= 120
     }
 
     var title: String {
         guard let report else { return failure != nil ? "$— ⚠" : busy ? "$…" : "$—" }
-        return report.title + (stale ? " ⚠" : "")
+        return report.month.total.roundedUSD + (stale ? " ⚠" : "")
     }
 
     func start() {
@@ -52,7 +60,7 @@ final class Tracker {
         if rollover { report = nil }
         guard connected, !busy else { return }
         let elapsed = date.timeIntervalSince(lastAttempt ?? .distantPast)
-        if rollover || elapsed >= 300 || elapsed < 0 {
+        if rollover || elapsed >= 60 || elapsed < 0 {
             Task { await refresh() }
         }
     }
@@ -106,6 +114,6 @@ final class Tracker {
             connected = false
             report = nil
             failure = nil
-        } catch { failure = .keychain }
+        } catch { failure = .storage }
     }
 }

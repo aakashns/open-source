@@ -29,11 +29,9 @@ a:hover{text-decoration:underline}
 nav a{background:#65e8b0;color:#09251b;font-weight:650;padding:12px 21px;border-radius:10px}
 small,footer{display:block;color:#999;font-size:14px;margin-top:15px}
 figure{width:min(470px,100%);margin:0;flex-shrink:0}
-aside{display:flex;justify-content:end;align-items:center;gap:14px;background:#171d1a;border-radius:12px;padding:5px 16px;font-size:clamp(10px,2.7vw,14px)}
-strong{background:#38463e;border-radius:6px;padding:1px 9px}
-figure img{width:100%;border-radius:16px;border:1px solid #404040;margin-top:6px}
+aside{display:flex;justify-content:end;align-items:center;gap:14px;background:#212121;border-radius:12px;padding:5px 16px;font-size:clamp(10px,2.7vw,14px)}
+figure>img{width:100%;border-radius:16px;border:1px solid #404040;margin-top:6px}
 footer{border-top:1px solid #292929;padding-top:20px}
-@media(max-width:520px){aside{padding:4px;justify-content:center}strong{font-size:2.56vw;padding:2px 4px}}
 @media(max-width:940px){section{flex-direction:column;align-items:start;margin:48px 0}figure{align-self:center}main{padding:32px 6vw}}
 </style>
 </head>
@@ -43,16 +41,16 @@ footer{border-top:1px solid #292929;padding-top:20px}
 <section>
 <article>
 <h1>OpenAI spend in your menu bar.</h1>
-<p>Compare this month, the last seven calendar days, yesterday and today. Click for a breakdown by API key name, including unattributed charges.</p>
+<p>See this month’s total rounded up to the dollar. Click to compare the month, seven days, yesterday and today by key name, down to the cent.</p>
 <nav><a href="https://github.com/aakashns/open-source/tree/main/llmspend#install">Build for Mac ↗</a></nav>
 <small>Free and open source · macOS 14+ · Xcode 16+</small>
 </article>
 <figure>
-<aside aria-hidden="true"><strong>Feb $124.52　7D $31.05　Yesterday $6.32　Today $4.33</strong></aside>
+<aside><img src="menu.png" height="24" alt="Menu bar showing the monthly total rounded up to $125"></aside>
 <img src="panel.png" alt="Example showing $124.52 in total costs, split across two keys and $3.80 in unattributed charges">
 </figure>
 </section>
-<footer>Requires an OpenAI Admin API key with Costs access. Your Mac stores it in Keychain and checks OpenAI directly every five minutes. Key names require Organization Administration read access. Dates use UTC. 7D includes today and the previous six days. Costs can lag. <a href="https://aak.sh/">More projects ↗</a></footer>
+<footer>Requires an OpenAI Admin API key with Costs access. Your Mac stores it unencrypted in an owner-only file and checks OpenAI directly every minute. Key names require Organization Administration read access. Dates use UTC. 7D includes today and the previous six days. Costs can lag. <a href="https://aak.sh/">More projects ↗</a></footer>
 </main>
 </body>
 </html>

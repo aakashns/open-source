@@ -4,16 +4,31 @@ import SwiftUI
 struct LLMSpend: App {
     @NSApplicationDelegateAdaptor(Launch.self) private var launch
 
-    private var tracker: Tracker { launch.tracker }
-
     var body: some Scene {
-        MenuBarExtra {
-            Panel(tracker: tracker)
-        } label: {
-            Text(tracker.title)
-                .accessibilityLabel("LLM Spend " + tracker.title)
+        Settings { EmptyView() }
+    }
+}
+
+// Render as one template so AppKit cannot position the symbol and text
+// on different baselines. macOS supplies the menu bar foreground color.
+struct MenuAmount: View {
+    let title: String
+
+    var body: some View {
+        HStack(alignment: .center, spacing: 3) {
+            Image(systemName: "sparkles").font(.system(size: 12, weight: .medium)).offset(y: 0.5)
+            Text(title).font(.system(size: 13, weight: .medium)).monospacedDigit()
         }
-        .menuBarExtraStyle(.window)
+        .fixedSize()
+        .frame(height: 18)
+    }
+
+    @MainActor func template() -> NSImage? {
+        let renderer = ImageRenderer(content: foregroundStyle(.black))
+        renderer.scale = 2
+        let image = renderer.nsImage
+        image?.isTemplate = true
+        return image
     }
 }
 
@@ -22,7 +37,37 @@ final class Launch: NSObject, NSApplicationDelegate {
     let tracker = Tracker()
     private var setupWindow: NSWindow?
 
+    private let item = NSStatusBar.system.statusItem(withLength: NSStatusItem.variableLength)
+    private let popover = NSPopover()
+
+    private func updateTitle() {
+        withObservationTracking {
+            let image = MenuAmount(title: tracker.title).template()
+            item.button?.image = image
+            item.button?.title = image == nil ? tracker.title : ""
+            item.button?.setAccessibilityLabel("LLM Spend " + tracker.title)
+        } onChange: {
+            Task { @MainActor [weak self] in self?.updateTitle() }
+        }
+    }
+
+    @objc private func toggle() {
+        guard let button = item.button else { return }
+        if popover.isShown {
+            popover.performClose(nil)
+        } else {
+            popover.show(relativeTo: button.bounds, of: button, preferredEdge: .minY)
+            popover.contentViewController?.view.window?.makeKey()
+        }
+    }
+
     func applicationDidFinishLaunching(_ notification: Notification) {
+        item.button?.target = self
+        item.button?.action = #selector(toggle)
+        item.button?.toolTip = "LLM Spend · Rounded up to whole USD · Click for cents"
+        popover.behavior = .transient
+        popover.contentViewController = NSHostingController(rootView: Panel(tracker: tracker))
+        updateTitle()
         Task {
             await tracker.refresh()
             if CommandLine.arguments.contains("--check-connection") {
@@ -65,7 +110,7 @@ struct Panel: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 14) {
             HStack {
-                Label("LLM Spend", systemImage: "chart.bar.fill").font(.headline)
+                Label("LLM Spend", systemImage: "sparkles").font(.headline)
                 Spacer()
                 if tracker.busy { ProgressView().controlSize(.small) }
                 if !onboarding {
@@ -90,7 +135,7 @@ struct Panel: View {
                 if tracker.connected && !editing {
                     Button("Replace key") { editing = true }
                     Button("Disconnect") { removing = true }
-                        .confirmationDialog("Remove the Admin key from Keychain?", isPresented: $removing) {
+                        .confirmationDialog("Remove the Admin key from this Mac?", isPresented: $removing) {
                             Button("Disconnect", role: .destructive) { tracker.disconnect() }
                         }
                 }
@@ -105,7 +150,7 @@ struct Panel: View {
     private var setup: some View {
         VStack(alignment: .leading, spacing: 10) {
             Text("Connect your OpenAI organization").font(.headline)
-            Text("Set Usage API Scope to Read on a restricted Admin key. For key names, also set Organization Administration to Read. The key is saved in macOS Keychain.")
+            Text("Set Usage API Scope to Read on a restricted Admin key. For key names, also set Organization Administration to Read. The key is stored unencrypted in an owner-only file in Application Support.")
                 .foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
             Link("Open Admin keys ↗", destination: URL(string: "https://platform.openai.com/settings/organization/admin-keys")!)
             SecureField("OpenAI Admin API key", text: $credential)

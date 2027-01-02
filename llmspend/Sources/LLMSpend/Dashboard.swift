@@ -25,10 +25,6 @@ struct Dashboard {
         [(period.month, month), ("7D", week), ("Yesterday", yesterday), ("Today", today)]
     }
 
-    var title: String {
-        columns.map { $0.0 + " " + $0.1.total.usd }.joined(separator: "  ")
-    }
-
     var keys: [String] {
         guard grouped else { return [] }
         let ids = Set(month.amounts.keys).union(week.amounts.keys)

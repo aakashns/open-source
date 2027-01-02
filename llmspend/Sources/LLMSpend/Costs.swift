@@ -26,7 +26,7 @@ enum Failure: String, Error {
     case incomplete = "Incomplete or non-USD cost data. Try refreshing later."
     case rate = "OpenAI rate limit reached. Try again later."
     case network = "Couldn’t reach OpenAI. Check your connection and refresh."
-    case keychain = "Couldn’t access the macOS Keychain. Check permissions and try again."
+    case storage = "Couldn’t access private app storage. Check Application Support permissions."
     case rejected = "OpenAI rejected the costs request. Check organization access."
 }
 
@@ -71,6 +71,7 @@ struct Costs {
     static func request(_ request: URLRequest) async throws -> (Data, Int) {
         let config = URLSessionConfiguration.ephemeral
         config.urlCache = nil
+        config.requestCachePolicy = .reloadIgnoringLocalCacheData
         config.httpCookieStorage = nil
         config.urlCredentialStorage = nil
         config.timeoutIntervalForResource = 30

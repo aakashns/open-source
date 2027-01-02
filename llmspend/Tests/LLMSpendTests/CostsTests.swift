@@ -55,8 +55,8 @@ func errors(code: Int) async {
 }
 
 @MainActor @Test func lifecycle() async throws {
-    let store = Keychain(service: "sh.aak.llmspend.tests." + UUID().uuidString)
-    defer { try? store.remove() }
+    let store = CredentialStore(directory: URL.temporaryDirectory.appending(path: UUID().uuidString))
+    defer { try? FileManager.default.removeItem(at: store.directory) }
     let costs = Costs { request in
         if request.value(forHTTPHeaderField: "Authorization") == "Bearer invalid" {
             return (Data(), 403)
@@ -87,8 +87,8 @@ func errors(code: Int) async {
 }
 
 @MainActor @Test func renderPanel() async throws {
-    let store = Keychain(service: "sh.aak.llmspend.tests." + UUID().uuidString)
-    defer { try? store.remove() }
+    let store = CredentialStore(directory: URL.temporaryDirectory.appending(path: UUID().uuidString))
+    defer { try? FileManager.default.removeItem(at: store.directory) }
     let costs = Costs { request in
         let url = try #require(request.url)
         if url.path.hasSuffix("/projects") {
@@ -111,7 +111,9 @@ func errors(code: Int) async {
     }
     let tracker = Tracker(store: store, costs: costs, now: { date })
     await tracker.refresh(replacement: "fixture")
-    #expect(tracker.title == "Feb $124.52  7D $31.05  Yesterday $6.32  Today $4.33")
+    #expect(tracker.title == "$125")
+    #expect(tracker.report?.columns.map { $0.0 } == ["Feb", "7D", "Yesterday", "Today"])
+    #expect(tracker.report?.columns.map { $0.1.total.usd } == ["$124.52", "$31.05", "$6.32", "$4.33"])
     await tracker.lookup?.value
     #expect(tracker.report?.label("key_demoA") == "Production")
     _ = NSApplication.shared
@@ -147,7 +149,7 @@ func errors(code: Int) async {
     #expect(report.today.total == 0)
     #expect(report.week.total == -0.997)
     #expect(report.yesterday.total == report.week.total)
-    #expect(report.title.hasPrefix("Mar $0.00"))
+    #expect(report.period.month == "Mar")
 }
 
 @Test func directoryPaginationAndDuplicateNames() async {
@@ -170,4 +172,58 @@ func errors(code: Int) async {
     #expect(report.label("") == "Unattributed")
     let denied = Costs { _ in (Data(), 403) }
     #expect(await denied.names(key: "fixture", ids: ["key_abc"]).isEmpty)
+}
+
+@Test func menuRounding() {
+    #expect(Decimal(0).roundedUSD == "$0")
+    #expect(Decimal(13).roundedUSD == "$13")
+    #expect(Decimal(string: "0.0001")?.roundedUSD == "$1")
+    #expect(Decimal(string: "-1.25")?.roundedUSD == "-$1")
+}
+
+@Test func storagePermissions() throws {
+    let store = CredentialStore(directory: URL.temporaryDirectory.appending(path: UUID().uuidString))
+    defer { try? FileManager.default.removeItem(at: store.directory) }
+    try store.save("fixture")
+    #expect(try store.read() == "fixture")
+    try FileManager.default.setAttributes([.posixPermissions: 0o644], ofItemAtPath: store.file.path)
+    #expect(throws: Failure.storage) { try store.read() }
+    try store.remove()
+    #expect(try store.read() == nil)
+}
+
+@MainActor @Test func minuteRefresh() async throws {
+    let store = CredentialStore(directory: URL.temporaryDirectory.appending(path: UUID().uuidString))
+    defer { try? FileManager.default.removeItem(at: store.directory) }
+    let costs = Costs { _ in (Data(last.utf8), 200) }
+    var clock = date.addingTimeInterval(-3600)
+    let tracker = Tracker(store: store, costs: costs, now: { clock })
+    await tracker.refresh(replacement: "fixture")
+    let initial = try #require(tracker.report?.period.end)
+    clock.addTimeInterval(59)
+    tracker.tick()
+    await Task.yield()
+    #expect(tracker.report?.period.end == initial)
+    clock.addTimeInterval(1)
+    tracker.tick()
+    for _ in 0..<100 where tracker.report?.period.end == initial {
+        try await Task.sleep(for: .milliseconds(10))
+    }
+    #expect(tracker.report?.period.end == initial + 60)
+}
+
+@MainActor @Test func menuIconAndAmount() throws {
+    let amount = MenuAmount(title: "$125")
+    let image = try #require(amount.template())
+    #expect(image.isTemplate)
+    #expect(image.size.height == 18)
+    #expect(image.size.width < 65)
+    if let path = ProcessInfo.processInfo.environment["MENU_PNG"] {
+        let renderer = ImageRenderer(content: amount.foregroundStyle(.white)
+            .padding(.horizontal, 8).frame(height: 24).background(Color(white: 0.13)))
+        renderer.scale = 2
+        let cg = try #require(renderer.cgImage)
+        let data = try #require(NSBitmapImageRep(cgImage: cg).representation(using: .png, properties: [:]))
+        try data.write(to: URL(fileURLWithPath: path))
+    }
 }

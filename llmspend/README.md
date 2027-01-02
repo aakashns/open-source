@@ -1,6 +1,6 @@
 # LLM Spend
 
-See OpenAI organization spend for the current month, seven days, yesterday and today side by side in your Mac menu bar. Click for the same breakdown by API key name and a separate Unattributed row when OpenAI omits an ID. No project secrets or key selection needed.
+Your Mac menu bar shows the current month’s OpenAI organization spend rounded up to whole dollars. Click to see cents and compare the month, seven days, yesterday and today by key name. Charges without a key ID appear under Unattributed. No project secrets or key selection needed.
 
 [Website](https://llmspend.aak.sh/) · [OpenAI Costs API](https://developers.openai.com/api/reference/resources/admin/subresources/organization/subresources/usage/methods/costs)
 
@@ -17,17 +17,17 @@ cd open-source/llmspend
 open build
 ```
 
-Drag **LLM Spend.app** to Applications and open it. This local build is ad hoc signed. macOS may ask for Keychain permission again after a rebuild.
+Drag **LLM Spend.app** to Applications and open it. This local build is ad hoc signed.
 
 1. In [OpenAI Admin keys](https://platform.openai.com/settings/organization/admin-keys), check the selected organization and create a dedicated Admin key.
 2. Choose **Restricted** and set **Usage API Scope** to **Read**. For human-readable key names, also set **Organization Administration** to **Read**. This grants broader read access to organization metadata. Leave all other permissions at **None**. A regular project key cannot read organization costs.
 3. Paste the key into the secure setup field and click **Connect**. If you closed setup, click **$—** in the menu bar.
 
-LLM Spend verifies access before saving or replacing the credential in macOS Keychain. It sends requests directly to OpenAI. Reports stay in memory. **Disconnect** removes the local key. Revoke the credential separately in OpenAI settings when you stop using it.
+LLM Spend verifies access before saving or replacing the credential in `~/Library/Application Support/sh.aak.llmspend/credential`. The directory is owner-only (0700), excluded from backups and contains a plain-text file (0600). Other processes running as your user can read it. Use a dedicated restricted key. It sends requests directly to OpenAI. Reports stay in memory. **Disconnect** removes the local key. Revoke the credential separately in OpenAI settings when you stop using it.
 
 ## Reading the amounts
 
-- The app checks every five minutes and on manual refresh. One [daily Costs query](https://developers.openai.com/api/reference/resources/admin/subresources/organization/subresources/usage/methods/costs) covers all four periods. Dates follow the [OpenAI dashboard’s UTC clock](https://help.openai.com/en/articles/10478918-reviewing-api-usage-and-costs).
+- The app checks every 60 seconds and on manual refresh. One [daily Costs query](https://developers.openai.com/api/reference/resources/admin/subresources/organization/subresources/usage/methods/costs) covers all four periods. Dates follow the [OpenAI dashboard’s UTC clock](https://help.openai.com/en/articles/10478918-reviewing-api-usage-and-costs).
 - The three-letter month starts on the first at midnight UTC. **7D** includes today and six preceding UTC dates, even across months. **Yesterday** covers the preceding UTC day. **Today** starts at midnight UTC. The columns overlap.
 - Names come from OpenAI’s project key directory and refresh hourly or when IDs change. Hover to see the ID. If a key is deleted, inaccessible or unnamed, its ID remains visible.
 - The total sums reported USD amounts across projects, including adjustments and unattributed charges. Each row rounds independently to cents. Only IDs with reported entries appear.
@@ -39,4 +39,4 @@ To check connectivity without printing spend, IDs or names, quit the app and run
 
 ## Test
 
-Run `swift test` from this directory. Tests use synthetic responses and temporary Keychain items with unique service names. To capture the sample panel, run `PANEL_PNG=/tmp/panel.png swift test --filter renderPanel`.
+Run `swift test` from this directory. Tests use synthetic responses and isolated temporary directories. To capture the sample panel, run `MENU_PNG=/tmp/menu.png PANEL_PNG=/tmp/panel.png swift test`.
