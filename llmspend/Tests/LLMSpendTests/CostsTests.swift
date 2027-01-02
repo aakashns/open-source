@@ -114,7 +114,7 @@ func errors(code: Int) async {
     await tracker.refresh(replacement: "fixture")
     #expect(tracker.title == "$125")
     #expect(tracker.report?.columns.map { $0.0 } == ["Feb", "7D", "Today"])
-    #expect(tracker.report?.columns.map { $0.1.total.roundedUSD } == ["$125", "$27", "$4"])
+    #expect(tracker.report?.columns.map { $0.1.total.roundedUSD } == ["$125", "$27", "$5"])
     await tracker.lookup?.value
     #expect(tracker.updateLabel == "UTC • 0s ago")
     clock.addTimeInterval(1)
@@ -199,13 +199,16 @@ func errors(code: Int) async {
 @Test func menuRounding() {
     #expect(Decimal(0).usd(showCents: true) == "$0.00")
     #expect(Decimal(string: "2.495")?.usd(showCents: true) == "$2.50")
-    #expect(Decimal(string: "2.495")?.roundedUSD == "$2")
+    #expect(Decimal(string: "2.495")?.roundedUSD == "$3")
     #expect(Decimal(0).roundedUSD == "$0")
     #expect(Decimal(13).roundedUSD == "$13")
-    #expect(Decimal(string: "0.0001")?.roundedUSD == "$0")
-    #expect(Decimal(string: "2.49")?.roundedUSD == "$2")
+    #expect(Decimal(string: "0.0001")?.roundedUSD == "$1")
+    #expect(Decimal(string: "0.0001")?.usd(showCents: true) == "$0.01")
+    #expect(Decimal(string: "1.01")?.usd(showCents: true) == "$1.01")
+    #expect(Decimal(string: "1.0101")?.usd(showCents: true) == "$1.02")
+    #expect(Decimal(string: "2.49")?.roundedUSD == "$3")
     #expect(Decimal(string: "2.50")?.roundedUSD == "$3")
-    #expect(Decimal(string: "-2.50")?.roundedUSD == "-$3")
+    #expect(Decimal(string: "-2.50")?.roundedUSD == "-$2")
     #expect(Decimal(string: "-1.25")?.roundedUSD == "-$1")
 }
 

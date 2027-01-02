@@ -1,6 +1,6 @@
 # LLM Spend
 
-Your Mac menu bar shows the current month’s OpenAI organization spend rounded to the nearest dollar. Click to open OpenAI Spend and compare the month, the previous seven full days and today by key name. Charges without a key ID appear under Unattributed. No project secrets or key selection needed.
+Your Mac menu bar shows the current month’s OpenAI organization spend rounded up to whole dollars. Click to open OpenAI Spend and compare the month, the previous seven full days and today by key name. Charges without a key ID appear under Unattributed. No project secrets or key selection needed.
 
 [Website](https://llmspend.aak.sh/) · [OpenAI Costs API](https://developers.openai.com/api/reference/resources/admin/subresources/organization/subresources/usage/methods/costs)
 
@@ -30,7 +30,7 @@ LLM Spend verifies access before saving or replacing the credential in `~/Librar
 - The app checks every 60 seconds and on manual refresh. One [daily Costs query](https://developers.openai.com/api/reference/resources/admin/subresources/organization/subresources/usage/methods/costs) covers all three periods. Dates follow the [OpenAI dashboard’s UTC clock](https://help.openai.com/en/articles/10478918-reviewing-api-usage-and-costs).
 - The three-letter month starts on the first at midnight UTC. **7D** covers the seven complete UTC dates before today, even across months. **Today** starts at midnight UTC.
 - Names come from OpenAI’s project key directory and refresh hourly or when IDs change. Hover to see the ID. If a key is deleted, inaccessible or unnamed, its ID remains visible.
-- The total sums reported USD amounts across projects, including adjustments and unattributed charges. Use **.00** beside Refresh to show or hide cents. The panel remembers your choice. The menu bar always shows whole dollars. Each row and total rounds independently after summing the original charges. Displayed rows can differ from the total. Only IDs with reported entries appear.
+- The total sums reported USD amounts across projects, including adjustments and unattributed charges. Use **.00** beside Refresh to show or hide cents. The panel remembers your choice. The menu bar always shows whole dollars. The app sums the original charges before rounding each displayed amount up to a whole dollar or, with cents enabled, to the next cent. Displayed rows can differ from the total. Only IDs with reported entries appear.
 - The Costs API can lag and the invoice may differ. This excludes ChatGPT subscriptions and other organizations.
 - If OpenAI rejects grouping by key, the app requests the organization total alone and marks the breakdown unavailable.
 - A warning next to an amount means the last report is stale. A dash means there is no current report. Failed pages, missing amounts and unsupported currencies invalidate the whole refresh. Reports expire at UTC midnight.

@@ -8,7 +8,7 @@ extension Decimal {
         let digits = showCents ? 2 : 0
         var value = self
         var rounded = Decimal()
-        NSDecimalRound(&rounded, &value, digits, .plain)
+        NSDecimalRound(&rounded, &value, digits, .up)
         return rounded.formatted(.currency(code: "USD").precision(.fractionLength(digits))
             .locale(Locale(identifier: "en_US")))
     }
