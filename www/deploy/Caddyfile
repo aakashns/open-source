@@ -76,6 +76,10 @@ http://logspace.aak.sh {
 	import not_found
 }
 
+http://llmspend.aak.sh {
+	import static llmspend
+}
+
 http://mailmenu.aak.sh {
 	import static mailmenu
 }

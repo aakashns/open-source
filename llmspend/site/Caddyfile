@@ -1,0 +1,8 @@
+# Serves llmspend.aak.sh, assuming the repo is cloned to /srv/aak.sh.
+# Not imported: copy this block into the server's main Caddyfile, and update it there when it changes.
+# Only site/public/ is served; everything else in site/ stays private.
+llmspend.aak.sh {
+	root * /srv/aak.sh/llmspend/site/public
+	encode zstd gzip
+	file_server
+}
