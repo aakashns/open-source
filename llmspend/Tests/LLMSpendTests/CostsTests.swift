@@ -116,11 +116,11 @@ func errors(code: Int) async {
     #expect(tracker.report?.columns.map { $0.0 } == ["Feb", "7D", "Today"])
     #expect(tracker.report?.columns.map { $0.1.total.roundedUSD } == ["$125", "$27", "$4"])
     await tracker.lookup?.value
-    #expect(tracker.updateLabel == "Updated just now")
+    #expect(tracker.updateLabel == "UTC • 0s ago")
     clock.addTimeInterval(1)
-    #expect(tracker.updateLabel == "Updated 1 second ago")
+    #expect(tracker.updateLabel == "UTC • 1s ago")
     clock.addTimeInterval(2)
-    #expect(tracker.updateLabel == "Updated 3 seconds ago")
+    #expect(tracker.updateLabel == "UTC • 3s ago")
     #expect(tracker.report?.label("key_demoA") == "Production")
     _ = NSApplication.shared
     let view = NSHostingView(rootView: Panel(tracker: tracker)
@@ -137,6 +137,12 @@ func errors(code: Int) async {
         let data = try #require(rep.representation(using: .png, properties: [:]))
         try data.write(to: URL(fileURLWithPath: path))
     }
+    clock.addTimeInterval(57)
+    #expect(tracker.updateLabel == "UTC • 1m ago")
+    clock.addTimeInterval(60)
+    #expect(tracker.updateLabel == "UTC • 2m ago • Stale")
+    clock.addTimeInterval(3480)
+    #expect(tracker.updateLabel == "UTC • 1h ago • Stale")
 }
 
 @Test func newMonthIncludesPriorDays() async throws {

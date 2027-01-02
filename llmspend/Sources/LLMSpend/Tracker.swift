@@ -23,10 +23,9 @@ final class Tracker {
     var updateLabel: String {
         guard let updatedAt else { return "" }
         let seconds = max(0, Int(now().timeIntervalSince(updatedAt)))
-        let (count, unit) = seconds < 60 ? (seconds, "second") :
-            seconds < 3600 ? (seconds / 60, "minute") : (seconds / 3600, "hour")
-        let elapsed = seconds == 0 ? "just now" : "\(count) \(unit)\(count == 1 ? "" : "s") ago"
-        return (stale ? "Stale · " : "Updated ") + elapsed
+        let age = seconds < 60 ? "\(seconds)s" :
+            seconds < 3600 ? "\(seconds / 60)m" : "\(seconds / 3600)h"
+        return "UTC • \(age) ago" + (stale ? " • Stale" : "")
     }
 
     private var timer: Timer?

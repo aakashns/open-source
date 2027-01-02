@@ -147,9 +147,6 @@ struct Panel: View {
                         }
                 }
                 Spacer()
-                if tracker.connected && !editing {
-                    Text("UTC").font(.caption).foregroundStyle(.secondary)
-                }
                 Button("Quit") { NSApp.terminate(nil) }.keyboardShortcut("q")
             }.disabled(tracker.busy)
         }
