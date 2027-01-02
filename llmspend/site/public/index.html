@@ -12,45 +12,52 @@
 <meta property="og:title" content="LLM Spend for Mac">
 <meta property="og:description" content="See your OpenAI organization’s spend and per-key charges in the menu bar.">
 <meta property="og:url" content="https://llmspend.aak.sh/">
-<meta property="og:image" content="https://llmspend.aak.sh/social.png">
+<meta property="og:image" content="https://llmspend.aak.sh/social.png?v=1.0.12">
 <meta name="twitter:card" content="summary_large_image">
-<style>
-*{box-sizing:border-box}
-body{background:#000;color:#fafafa;font:17px/1.55 -apple-system,BlinkMacSystemFont,sans-serif;margin:0}
-main{max-width:1140px;margin:auto;padding:6vh 5vw}
-header,section,nav{display:flex;align-items:center;gap:14px}
-header{font-weight:650;font-size:21px}
-section{justify-content:space-between;gap:44px;margin:11vh 0}
-article{max-width:465px}
-h1{font-size:clamp(40px,5vw,62px);line-height:1.05;letter-spacing:-.05em;margin:0}
-p{color:#b3b3b3;margin:24px 0}
-a{color:#fff;text-decoration:none}
-a:hover{text-decoration:underline}
-nav a{background:#fff;color:#000;font-weight:650;padding:12px 21px;border-radius:10px}
-small,footer{display:block;color:#999;font-size:14px;margin-top:15px}
-figure{width:min(510px,100%);margin:0;flex-shrink:0}
-aside{display:flex;justify-content:end;align-items:center;gap:14px;background:#212121;border-radius:12px;padding:5px 16px;font-size:clamp(10px,2.7vw,14px)}
-figure>img{width:100%;border-radius:16px;border:1px solid #404040;margin-top:6px}
-footer{border-top:1px solid #292929;padding-top:20px}
-@media(max-width:940px){section{flex-direction:column;align-items:start;margin:48px 0}figure{align-self:center}main{padding:32px 6vw}}
-</style>
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="LLM Spend showing monthly OpenAI costs by API key in the Mac menu bar.">
+<link rel="stylesheet" href="/style.css?v=1.0.12">
 </head>
-<body>
+<body class="home">
+<header>
+  <a class="brand" href="/"><img src="/icon.svg" alt="" width="36" height="36">LLM Spend</a>
+  <nav><a href="/#support">Support</a><a href="/privacy/">Privacy</a></nav>
+</header>
 <main>
-<header><img src="icon.svg" width="36" height="36" alt=""> LLM Spend</header>
-<section>
-<article>
-<h1>OpenAI spend in your menu bar.</h1>
-<p>See this month’s total rounded up to whole dollars. Click to compare the month, the previous seven full days and today by key name. Toggle cents with .00 and import credit grants for a daily spending target.</p>
-<nav><a href="https://github.com/aakashns/open-source/tree/main/llmspend#install">Build for Mac ↗</a></nav>
-<small>Free and open source · macOS 14+ · Xcode 16+</small>
-</article>
-<figure>
-<aside><img src="menu.png" height="24" alt="Menu bar showing the monthly total rounded up to $125"></aside>
-<img src="panel.png" alt="Example showing $125 in total costs, split across two keys and $4 in unattributed charges">
-</figure>
-</section>
-<footer>Requires an OpenAI Admin API key with Costs access. Your Mac stores it unencrypted in an owner-only file and checks OpenAI directly every minute. Key names require Organization Administration read access. Dates use UTC. Credit balances update on import. <a href="/privacy/">Privacy</a> · <a href="https://aak.sh/">More projects ↗</a></footer>
+  <section class="hero">
+    <div class="platform">Free for Mac · macOS 14+</div>
+    <h1>OpenAI spend in<br>your <em>menu bar.</em></h1>
+    <p>Monthly API costs, broken down by key.</p>
+    <div class="actions">
+      <a href="https://github.com/aakashns/open-source/tree/main/llmspend#install">Install from source ↗</a>
+    </div>
+    <div class="scene">
+      <div class="preview">
+        <div class="bar"><img src="/menu.png" height="24" alt="Menu bar showing $125"></div>
+        <img class="panel" src="/panel.png" alt="Example breakdown by key for February, the previous seven days and today, with a daily credit target">
+      </div>
+    </div>
+  </section>
+  <section class="features" aria-label="Features">
+    <div><kbd>60s</kbd><h2>Check today’s spend</h2><p>Costs refresh every minute. Compare today with the previous seven full days and the month so far.</p></div>
+    <div><kbd>.00</kbd><h2>See the small charges</h2><p>Switch from whole dollars to cents to see what each key costs, even on a quiet day.</p></div>
+    <div><kbd>$/day</kbd><h2>Plan your credits</h2><p>Import your credit grants to see the balance, the largest grant’s expiry and a daily spending target.</p></div>
+  </section>
+  <section id="support">
+    <h2 class="section-title">LLM Spend support</h2>
+    <h2>Set up OpenAI</h2>
+    <p>Build the app with Xcode 16 or later using the <a href="https://github.com/aakashns/open-source/tree/main/llmspend#install">installation guide</a>. In <a href="https://platform.openai.com/settings/organization/admin-keys">OpenAI Admin keys</a>, create a restricted key with <strong>Usage API Scope</strong> set to <strong>Read</strong>. Paste it into LLM Spend and click Connect.</p>
+    <h2>Why do I see key IDs?</h2>
+    <p>Set <strong>Organization Administration</strong> to <strong>Read</strong> to look up names. Deleted or inaccessible keys may still appear as IDs. Unattributed charges have no key ID.</p>
+    <h2>Which dates count?</h2>
+    <p>All dates follow UTC. The month starts on the first. 7D covers the seven complete days before today. Click .00 to show cents. Each amount rounds up independently, so the rows may add up to more than the total.</p>
+    <h2>How do I update my credits?</h2>
+    <p>Click Import credits or your existing balance and paste the complete table from <a href="https://platform.openai.com/settings/organization/billing/credit-grants">Credit grants</a>. The balance is a snapshot. Hover over it to see the import date.</p>
+    <h2>Contact support</h2>
+    <p>Email <a href="mailto:hi@aak.sh">hi@aak.sh</a> with your macOS version and what happened. Leave out API keys and billing details.</p>
+  </section>
 </main>
+<footer><a href="https://github.com/aakashns/open-source/tree/main/llmspend">Source on GitHub ↗</a><span>© 2027 <a href="https://aak.sh/">Aakash N S</a></span></footer>
 </body>
 </html>

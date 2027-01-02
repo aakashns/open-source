@@ -3,27 +3,32 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Privacy and support · LLM Spend</title>
+<title>Privacy · LLM Spend</title>
 <meta name="description" content="How LLM Spend handles your OpenAI Admin key, usage reports and credit snapshots on macOS.">
 <link rel="canonical" href="https://llmspend.aak.sh/privacy/">
 <link rel="icon" href="/icon.svg" type="image/svg+xml">
 <link rel="apple-touch-icon" href="/icon.png">
-<meta property="og:title" content="Privacy and support · LLM Spend">
+<meta property="og:title" content="Privacy · LLM Spend">
 <meta property="og:type" content="website">
 <meta property="og:url" content="https://llmspend.aak.sh/privacy/">
-<meta property="og:image" content="https://llmspend.aak.sh/social.png">
-<style>
-body{background:#000;color:#ddd;font:17px/1.65 -apple-system,sans-serif;max-width:660px;margin:7vh auto;padding:0 24px}h1,h2{color:white;line-height:1.2;margin-top:1.5em}a{color:#fff}
-</style>
+<meta property="og:image" content="https://llmspend.aak.sh/social.png?v=1.0.12">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="LLM Spend showing monthly OpenAI costs by API key in the Mac menu bar.">
+<link rel="stylesheet" href="/style.css?v=1.0.12">
 </head>
 <body>
-<a href="/">← LLM Spend</a>
-<h1>Privacy and support</h1>
-<p>LLM Spend sends requests directly from your Mac to OpenAI for organization costs, projects and API key names. The app has no developer-operated backend, analytics or advertising. OpenAI handles requests under its <a href="https://openai.com/policies/privacy-policy/">privacy policy</a>.</p>
+<header>
+  <a class="brand" href="/"><img src="/icon.svg" alt="" width="36" height="36">LLM Spend</a>
+  <nav><a href="/#support">Support</a><a href="/privacy/">Privacy</a></nav>
+</header>
+<main>
+<h1>Privacy</h1>
+<p style="margin-top:1.5rem">LLM Spend sends requests directly from your Mac to OpenAI for organization costs, projects and API key names. The app has no developer-operated backend, analytics or advertising. OpenAI handles requests under its <a href="https://openai.com/policies/privacy-policy/">privacy policy</a>.</p>
 <h2>On your Mac</h2>
-<p>The app stores your Admin key and optional credit snapshot in unencrypted, owner-only files in Application Support. Use a dedicated restricted key. Other processes with access to those files can read them. Spend and key names stay in memory. Your cents preference is saved locally.</p>
+<p>The Mac App Store build uses its macOS sandbox container. The source build uses your user account’s Application Support folder. Both store your Admin key and optional credit snapshot in owner-only files without additional encryption. Use a dedicated restricted key. Other processes with access to those files can read them. Spend and key names stay in memory. Your cents preference is saved locally.</p>
 <p>Click the credit balance to clear or update your snapshot. Disconnect removes the key and snapshot locally. To revoke the credential, visit <a href="https://platform.openai.com/settings/organization/admin-keys">OpenAI Admin keys</a>.</p>
-<h2>Get help</h2>
-<p>Read the <a href="https://github.com/aakashns/open-source/tree/main/llmspend">setup guide</a> or <a href="https://github.com/aakashns/open-source/issues/new">report a problem</a>. Please keep credentials and account details out of public issues.</p>
+</main>
+<footer><a href="https://github.com/aakashns/open-source/tree/main/llmspend">Source on GitHub ↗</a><span>© 2027 <a href="https://aak.sh/">Aakash N S</a></span></footer>
 </body>
 </html>
