@@ -3,7 +3,9 @@ set -euo pipefail
 cd "$(dirname "$0")"
 swift build -c release
 app="build/LLM Spend.app"
-mkdir -p "$app/Contents/MacOS"
+mkdir -p "$app/Contents/MacOS" "$app/Contents/Resources" build/LLMSpend.iconset
+swift Scripts/Icon.swift build/LLMSpend.iconset
+iconutil -c icns build/LLMSpend.iconset -o "$app/Contents/Resources/LLMSpend.icns"
 cp "$(swift build -c release --show-bin-path)/LLMSpend" "$app/Contents/MacOS/"
 cat > "$app/Contents/Info.plist" <<PLIST
 <?xml version="1.0" encoding="UTF-8"?>
@@ -14,7 +16,8 @@ cat > "$app/Contents/Info.plist" <<PLIST
 <key>CFBundleIdentifier</key><string>sh.aak.llmspend</string>
 <key>CFBundlePackageType</key><string>APPL</string>
 <key>CFBundleShortVersionString</key><string>$(cat VERSION)</string>
-<key>CFBundleVersion</key><string>1</string>
+<key>CFBundleIconFile</key><string>LLMSpend</string>
+<key>CFBundleVersion</key><string>2</string>
 <key>LSMinimumSystemVersion</key><string>14.0</string>
 <key>LSUIElement</key><true/>
 </dict></plist>

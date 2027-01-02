@@ -1,6 +1,6 @@
 import AppKit
 
-// Draw the same three bars at each macOS icon resolution.
+// Draw the same four-point sparkle at each macOS icon resolution.
 for size in [16, 32, 128, 256, 512] {
     for scale in [1, 2] {
         let pixels = size * scale
@@ -22,17 +22,22 @@ for size in [16, 32, 128, 256, 512] {
         NSColor.black.setFill()
         tile.fill()
         NSGraphicsContext.restoreGraphicsState()
-        NSColor(srgbRed: 0.396, green: 0.91, blue: 0.69, alpha: 1).setFill()
+        NSColor.white.setFill()
         tile.fill()
-        NSColor(srgbRed: 0.035, green: 0.145, blue: 0.106, alpha: 1).setStroke()
-        for index in 0..<3 {
-            let x = 306 + 206 * index
-            let bar = NSBezierPath()
-            bar.lineWidth = 126
-            bar.lineCapStyle = .round
-            bar.move(to: NSPoint(x: x, y: 318))
-            bar.line(to: NSPoint(x: x, y: 458 + 125 * index))
-            bar.stroke()
+        context.translateBy(x: 512, y: 512)
+        context.scaleBy(x: 824 / 64, y: 824 / 64)
+        NSColor.black.setFill()
+        for _ in 0..<4 {
+            context.beginPath()
+            context.move(to: CGPoint(x: -2, y: 21))
+            context.addCurve(to: CGPoint(x: 2, y: 21),
+                             control1: CGPoint(x: -1.6, y: 24), control2: CGPoint(x: 1.6, y: 24))
+            context.addCurve(to: CGPoint(x: 21, y: 2),
+                             control1: CGPoint(x: 4, y: 8), control2: CGPoint(x: 8, y: 4))
+            context.addLine(to: CGPoint(x: -2, y: -2))
+            context.closePath()
+            context.fillPath()
+            context.rotate(by: -.pi / 2)
         }
         NSGraphicsContext.restoreGraphicsState()
         let suffix = scale == 1 ? "" : "@2x"
