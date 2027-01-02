@@ -30,7 +30,7 @@ enable_linger() {
 
 # setup_t3: installs T3 Code, in ~/.t3 with t3 in ~/.local/bin, then has it
 # run in the background, connected to your devices with T3 Connect, which logs
-# in with a code. Then helps you set up its phone app. Runs as your user.
+# in with a code. Runs as your user.
 setup_t3() {
   step "Install T3 Code, and connect it to your devices"
   local t3=$HOME/.local/bin/t3
@@ -58,7 +58,11 @@ setup_t3() {
   ok "T3 Code $(version_of "$t3") runs in the background, and your devices reach it through T3 Connect$(t3_account)."
   checklist ok "T3 Code $(version_of "$t3"), connected with T3 Connect$(t3_account)"
   t3_publish "$t3"
-  setup_phone
+  # Save the phone instructions for the end of rembox setup, like the checklist.
+  local line
+  phone_instructions | while IFS= read -r line; do
+    printf '\e]rembox;phone=%s\a\n' "$line"
+  done
 }
 
 # setup_t3_browser USER: lets T3's shared browser start its Chromium sandbox
@@ -143,14 +147,12 @@ t3_settings() {
   fi
 }
 
-# setup_phone: shows a QR code for T3 Code's phone app, and how to connect it.
-setup_phone() {
+# phone_instructions: how to connect the app, with its download QR code last.
+phone_instructions() {
+  info "Get the T3 Code desktop app at $T3_DESKTOP_URL"
   step "Set up T3 Code on your phone"
-  info "Scan this with your phone's camera to get the T3 Code app, from the App Store or Google Play:"
+  info "Scan the QR code or open $T3_APP_URL to install T3 Code."
+  info "Then sign in to T3 Connect with the same account and choose $HOSTNAME."
   printf '\n'
   qrencode -t ANSIUTF8 -m 2 "$T3_APP_URL" | sed 's/^/    /'
-  info "Or open $T3_APP_URL on your phone. In the app, sign in to T3 Connect with the same account, and choose $HOSTNAME."
-  info "You can also use T3 Code's desktop app, from $T3_DESKTOP_URL, the same way."
-  local answer
-  ask answer "Press Enter once the app shows $HOSTNAME" || true
 }

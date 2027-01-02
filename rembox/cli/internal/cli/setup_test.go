@@ -359,10 +359,13 @@ func TestMarkerWriter(t *testing.T) {
 func TestSetupChecklist(t *testing.T) {
 	ta := newTestApp(t, "0.1.0")
 	ta.withKey(t, "id_ed25519")
-	// Each session sends lines; rembox shows them all, in order, at the end.
+	// Both sessions contribute to the checklist. The phone instructions
+	// arrive before the last check, but should appear after all the commands.
+	const qr = "    \x1b[40;37;1m█ ▀█\x1b[0m"
 	ta.onScript = func(_ string, args []string, stdout io.Writer) error {
 		if scriptArgs(args)[0] == "home" {
 			fmt.Fprintf(stdout, "%scheck=skip OpenCode and Pi: skipped\a\r\n", marker)
+			fmt.Fprintf(stdout, "%sphone=Scan the QR code\a\r\n%sphone=%s\a\r\n", marker, marker, qr)
 			fmt.Fprintf(stdout, "%scheck=warn Not restarted, but an update needs it: sudo systemctl reboot\a\r\n", marker)
 			return nil
 		}
@@ -376,7 +379,12 @@ func TestSetupChecklist(t *testing.T) {
 		"  – OpenCode and Pi: skipped\n" +
 		"  ! Not restarted, but an update needs it: sudo systemctl reboot\n\n" +
 		"  rembox ssh box"
-	if out := ta.stdout.String(); !strings.Contains(out, want) || strings.Contains(out, "check=") {
+	out := ta.stdout.String()
+	if !strings.Contains(out, want) || strings.Contains(out, marker) {
+		t.Errorf("output:\n%s", out)
+	}
+	if !strings.Contains(out, "rembox remove box") || strings.Count(out, qr) != 1 ||
+		!strings.HasSuffix(out, "Scan the QR code\n"+qr+"\n") {
 		t.Errorf("output:\n%s", out)
 	}
 }
