@@ -20,6 +20,8 @@ test("Safari mobile YouTube shares controls with desktop YouTube", async t => {
   // Playwright's WebKit has no extension host. Supply only the APIs used by
   // the popup and unblocked content script, leaving layout and CSS to WebKit.
   await page.addInitScript(() => {
+    // Safari 18 has no Navigation API.
+    Object.defineProperty(window, "navigation", { value: undefined });
     window.chrome = {
       runtime: { getURL: file => "safari-web-extension://test/" + file, connect: () => ({}) },
       tabs: { query: async () => [{ url: "https://m.youtube.com/watch?v=1" }] },
@@ -35,29 +37,43 @@ test("Safari mobile YouTube shares controls with desktop YouTube", async t => {
   assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
 
   const fixtures = {
-    related: "<ytm-watch-next-secondary-results-renderer>",
-    comments: "<ytm-comment-section-renderer>",
-    chat: "<ytm-live-chat-frame>",
-    end: "<ytm-endscreen>",
-    home: '<div tab-identifier="FEwhat_to_watch">',
-    shorts: "<ytm-reel-shelf-renderer>",
-    subscriptions: '<div tab-identifier="FEsubscriptions">',
-    notifications: "<ytm-notification-topbar-button-renderer>",
-    suggestions: "<ytm-search-suggestion-renderer>"
+    related: `<ytm-watch-next-secondary-results-renderer>Watch next</ytm-watch-next-secondary-results-renderer>
+      <ytm-item-section-renderer section-identifier="related-items">Recommended</ytm-item-section-renderer>`,
+    comments: "<ytm-comment-section-renderer>Comments</ytm-comment-section-renderer>",
+    chat: "<ytm-live-chat-frame>Chat</ytm-live-chat-frame>",
+    end: "<ytm-endscreen>End</ytm-endscreen>",
+    home: '<div tab-identifier="FEwhat_to_watch">Home</div>',
+    shorts: `<ytm-reel-shelf-renderer>Shorts</ytm-reel-shelf-renderer>
+      <div class="pivot-shorts">Shorts button</div>`,
+    subscriptions: '<div tab-identifier="FEsubscriptions">Subscriptions</div>',
+    notifications: "<ytm-notification-topbar-button-renderer>Bell</ytm-notification-topbar-button-renderer>",
+    suggestions: "<ytm-search-suggestion-renderer>Suggestions</ytm-search-suggestion-renderer>"
   };
   await page.route(mobile + "**", route => route.fulfill({
     contentType: "text/html",
-    body: Object.entries(fixtures).map(([id, tag]) =>
-      tag + id + "</" + tag.slice(1).split(/[ >]/)[0] + ">").join("")
+    body: Object.entries(fixtures).map(([id, html]) => `<section id="${id}">${html}</section>`).join("")
   }));
-  await page.goto(mobile);
+  await page.goto(mobile + "watch?v=1");
   for (const file of manifest.content_scripts[0].js) await page.addScriptTag({ path: path.join(root, file) });
   assert.ok(await page.evaluate(() => deaddictSites["m.youtube.com"] === deaddictSites["www.youtube.com"]));
   for (const id of Object.keys(fixtures)) {
-    const item = page.getByText(id, { exact: true });
-    assert.equal(await item.count(), 1);
-    assert.ok(await item.isHidden(), id);
+    const items = await page.locator(`#${id} > *`).all();
+    assert.ok(items.length, id);
+    for (const item of items) assert.ok(await item.isHidden(), id);
     await page.evaluate(id => change({ [id]: { newValue: false } }, "local"), id);
-    assert.ok(await item.isVisible(), id);
+    for (const item of items) assert.ok(await item.isVisible(), id);
   }
+
+  await page.evaluate(() => {
+    history.pushState(null, "", "/shorts/allowed");
+    window.dispatchEvent(new Event("state-navigateend"));
+  });
+  assert.equal(page.url(), mobile + "shorts/allowed");
+  await page.evaluate(() => {
+    history.pushState(null, "", "/watch?v=2");
+    change({ shorts: { newValue: true } }, "local");
+    history.pushState(null, "", "/shorts/hidden");
+    window.dispatchEvent(new Event("state-navigateend"));
+  });
+  await page.waitForURL(mobile);
 });

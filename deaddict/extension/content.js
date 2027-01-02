@@ -77,6 +77,8 @@ if (!globalThis.deaddictAttached) {
     });
     if (youtube) {
       document.addEventListener("yt-navigate-finish", apply);
+      // Mobile YouTube uses this window event even before Safari supports window.navigation.
+      window.addEventListener("state-navigateend", guardShorts);
       window.navigation?.addEventListener("currententrychange", guardShorts);
     } else if (document.readyState === "loading") {
       document.addEventListener("DOMContentLoaded", updateMetadata, { once: true });

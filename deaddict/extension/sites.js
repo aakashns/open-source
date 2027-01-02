@@ -61,12 +61,12 @@ globalThis.deaddictSites = (() => {
   if (chrome.runtime.getURL("").startsWith("safari-web-extension:")) {
     // iPhone Safari normally lands on the mobile renderer, even for www links.
     const mobile = {
-      related: "ytm-watch-next-secondary-results-renderer, ytm-item-section-renderer[data-content-type='related']",
+      related: "ytm-watch-next-secondary-results-renderer, ytm-item-section-renderer[data-content-type='related'], ytm-item-section-renderer[section-identifier='related-items']",
       comments: "ytm-comment-section-renderer, ytm-comments-entry-point-header-renderer, ytm-comment-thread-renderer, ytm-engagement-panel-section-list-renderer[target-id*='comments']",
       chat: "ytm-live-chat-frame, ytm-live-chat-replay, ytm-engagement-panel-section-list-renderer[target-id*='live-chat']",
       end: "ytm-endscreen, ytm-player-endscreen, ytm-autonav-endscreen",
       home: "[tab-identifier='FEwhat_to_watch']",
-      shorts: "ytm-reel-shelf-renderer, ytm-shorts, ytm-pivot-bar-item-renderer:has(a[href^='/shorts']), ytm-video-with-context-renderer:has(a[href^='/shorts/'])",
+      shorts: "ytm-reel-shelf-renderer, ytm-shorts, div.pivot-shorts, ytm-pivot-bar-item-renderer:has(a[href^='/shorts']), ytm-video-with-context-renderer:has(a[href^='/shorts/'])",
       subscriptions: "[tab-identifier='FEsubscriptions']",
       notifications: "ytm-notification-topbar-button-renderer, ytm-mobile-topbar-renderer a[href^='/feed/notifications']",
       suggestions: "ytm-search-suggestion-renderer, ytm-search-suggestions, .searchbox-dropdown"
