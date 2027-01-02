@@ -13,10 +13,11 @@ enum Model: String, CaseIterable {
 }
 
 enum DictationError: LocalizedError, Equatable {
-    case noAudio, tooLarge, emptyResult, http(Int), invalidResponse, keychain, invalidKey
+    case microphoneUnavailable, noAudio, tooLarge, emptyResult, http(Int), invalidResponse, keychain, invalidKey
 
     var errorDescription: String? {
         switch self {
+        case .microphoneUnavailable: "Reconnect your microphone or choose another in Murmur."
         case .noAudio: "No audio recorded. Check your microphone."
         case .tooLarge: "Recording exceeds 25 MB. Try a shorter take."
         case .emptyResult: "No speech detected. Try again."

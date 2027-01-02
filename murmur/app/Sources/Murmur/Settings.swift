@@ -1,4 +1,5 @@
 import SwiftUI
+import Combine
 import ServiceManagement
 import AVFoundation
 import IOKit.hidsystem
@@ -204,6 +205,8 @@ struct ControlPanel: View {
     let quit: () -> Void
     let resumeSetup: () -> Void
     @AppStorage(Model.preference) private var model = Model.transcribe
+    @AppStorage(Microphone.preference) private var microphoneID = Microphone.system.id
+    @State private var microphones = Microphone.available
     @State private var showPermissions = false
     @State private var loginItem = LoginItem()
 
@@ -214,7 +217,7 @@ struct ControlPanel: View {
                 Text("Murmur").font(.system(size: 21, weight: .semibold)).tracking(-0.7)
                 Spacer()
                 HStack(spacing: 5) {
-                    if setup.activity == .idle { SetupMark(done: setup.ready) }
+                    if setup.activity == .idle { SetupMark(done: setup.ready && selectedMicrophone != nil) }
                     Text(status).foregroundStyle(.secondary)
                 }.font(.system(size: 12, weight: .medium))
             }
@@ -226,6 +229,7 @@ struct ControlPanel: View {
                     Button("Cancel  ·  Esc", action: discard)
                 }.frame(height: 40)
             } else if setup.activity == .recording || setup.ready {
+                let missingInput = setup.activity == .idle && selectedMicrophone == nil
                 Button(action: toggle) {
                     HStack {
                         Image(systemName: setup.activity == .recording ? "stop.fill" : "mic.fill")
@@ -235,6 +239,8 @@ struct ControlPanel: View {
                         keycap(inverted: true)
                     }
                 }.buttonStyle(PrimaryButton())
+                .disabled(missingInput)
+                .opacity(missingInput ? 0.45 : 1)
                 if setup.activity == .recording {
                     Button("Discard recording  ·  Esc", action: discard)
                 } else {
@@ -276,6 +282,10 @@ struct ControlPanel: View {
                     }
                     Divider()
                 }
+                row("Microphone", icon: "mic") {
+                    microphoneMenu
+                }
+                Divider()
                 row("Model", icon: "slider.horizontal.3") {
                     Menu {
                         Picker("Transcription model", selection: $model) {
@@ -341,9 +351,45 @@ struct ControlPanel: View {
         .background(Color(white: 0.063)).environment(\.colorScheme, .dark)
     }
 
+    private var selectedMicrophone: Microphone? {
+        Microphone.selected(microphoneID, in: microphones)
+    }
+
+    private var microphoneMenu: some View {
+        let name = selectedMicrophone?.name ?? "Unavailable"
+        let menu = Menu {
+            Picker("Microphone", selection: $microphoneID) {
+                Text(Microphone.system.name).tag(Microphone.system.id)
+                if selectedMicrophone == nil { Text("Unavailable").tag(microphoneID).disabled(true) }
+                ForEach(microphones) { mic in
+                    Text(mic.name).tag(mic.id)
+                }
+            }.pickerStyle(.inline)
+        } label: {
+            HStack(spacing: 5) {
+                Text(name).lineLimit(1).truncationMode(.middle)
+                Image(systemName: "chevron.up.chevron.down").font(.caption)
+            }.foregroundStyle(.secondary)
+        }
+        .menuStyle(.borderlessButton).menuIndicator(.hidden)
+        .accessibilityLabel("Microphone").accessibilityValue(name)
+        return ViewThatFits(in: .horizontal) {
+            menu.fixedSize()
+            menu
+        }
+        .help(selectedMicrophone == nil ? "Reconnect your microphone or choose another input." : name)
+        .onReceive(NotificationCenter.default.publisher(for: AVCaptureDevice.wasConnectedNotification)
+            .merge(with: NotificationCenter.default.publisher(for: AVCaptureDevice.wasDisconnectedNotification))
+            .receive(on: RunLoop.main)) { _ in
+                microphones = Microphone.available
+            }
+    }
+
     private var status: String {
         switch setup.activity {
-        case .idle: setup.ready ? "Ready" : "Setup needed"
+        case .idle:
+            if !setup.ready { "Setup needed" }
+            else { selectedMicrophone == nil ? "Check microphone" : "Ready" }
         case .recording: "Recording"
         case .transcribing: "Working"
         }
@@ -368,7 +414,7 @@ struct ControlPanel: View {
     private func row(_ name: String, icon: String, @ViewBuilder detail: () -> some View) -> some View {
         HStack(spacing: 8) {
             Image(systemName: icon).frame(width: 17).foregroundStyle(.secondary)
-            Text(name).fontWeight(.medium)
+            Text(name).fontWeight(.medium).fixedSize()
             Spacer(minLength: 4)
             detail()
         }.frame(height: 43).contentShape(Rectangle())
