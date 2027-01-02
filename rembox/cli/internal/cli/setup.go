@@ -201,6 +201,9 @@ func runSetup(a *App, args []string) error {
 		a.paint(bold, fmt.Sprintf("%s is set up. To log in: rembox ssh %s", s.Name, s.Name)))
 	a.printChecklist(out.checks)
 	a.printCommands(s.Name)
+	for _, line := range out.phone {
+		fmt.Fprintln(a.Stdout, line)
+	}
 	return nil
 }
 
@@ -237,13 +240,13 @@ func (a *App) printCommands(name string) {
 // "\x1b]rembox;KEY=VALUE\a": an escape sequence, which terminals ignore.
 // KEY is user, for the name of your user, after asking you for it (see
 // add_user in user.sh), port, for the port ssh moves to, after asking you for
-// it (see ask_port in sshd.sh), or check, for a line of the checklist (see checklist
-// in lib.sh).
+// it (see ask_port in sshd.sh), check for a checklist line (lib.sh), or phone
+// for a line of the T3 Code instructions (t3.sh).
 const marker = "\x1b]rembox;"
 
 // markerWriter passes what setup.sh prints on to w, but for the lines starting
-// with marker, from which it keeps the user's name, ssh's port and the
-// checklist's lines.
+// with marker, from which it keeps the user's name, ssh's port, the
+// checklist and the phone instructions.
 // The rest passes straight through, so questions, which don't end their
 // lines, show at once.
 type markerWriter struct {
@@ -251,6 +254,7 @@ type markerWriter struct {
 	user    string
 	port    string
 	checks  []string
+	phone   []string
 	held    []byte // the start of a line that may be a marker's
 	midLine bool
 }
@@ -274,6 +278,8 @@ func (u *markerWriter) Write(p []byte) (int, error) {
 					u.port = value
 				case "check":
 					u.checks = append(u.checks, value)
+				case "phone":
+					u.phone = append(u.phone, value)
 				}
 				u.held = nil
 			}
