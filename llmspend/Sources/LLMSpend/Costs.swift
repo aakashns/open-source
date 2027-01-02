@@ -4,6 +4,9 @@ struct Period: Equatable {
     let start: Int
     let end: Int
     let today: Int
+    // Costs may omit the current daily bucket when end_time is mid-day.
+    // Keep the actual fetch timestamp separate for freshness checks.
+    var exclusiveEnd: Int { today + 86400 }
     var week: Int { today - 7 * 86400 }
     var firstDay: Int { min(start, week) }
     let month: String
@@ -92,11 +95,12 @@ struct Costs {
         var report = Dashboard(period: period, grouped: grouped)
         var query = [
             URLQueryItem(name: "start_time", value: String(period.firstDay)),
-            URLQueryItem(name: "end_time", value: String(period.end)),
+            URLQueryItem(name: "end_time", value: String(period.exclusiveEnd)),
             URLQueryItem(name: "bucket_width", value: "1d"),
             URLQueryItem(name: "limit", value: "31")
         ]
         if grouped { query.append(URLQueryItem(name: "group_by", value: "api_key_id")) }
+        var sawToday = false
         var cursors = Set<String>()
         while true {
             try Task.checkCancellation()
@@ -116,16 +120,17 @@ struct Costs {
             }
             for bucket in page.data {
                 let day = bucket.start_time
-                guard day >= period.firstDay, day < period.end, day % 86400 == 0,
+                guard day >= period.firstDay, day < period.exclusiveEnd, day % 86400 == 0,
                       bucket.end_time == day + 86400 || bucket.end_time == period.end && day == period.today
                 else { throw Failure.incomplete }
+                if day == period.today { sawToday = true }
                 for row in bucket.results {
                     guard row.amount.currency.lowercased() == "usd" else { throw Failure.incomplete }
                     report.add(row.amount.value, id: row.api_key_id ?? "", day: day)
                 }
             }
             guard let next = page.next_page else {
-                guard page.has_more != true else { throw Failure.incomplete }
+                guard sawToday, page.has_more != true else { throw Failure.incomplete }
                 return report
             }
             guard !next.isEmpty, cursors.insert(next).inserted else { throw Failure.incomplete }

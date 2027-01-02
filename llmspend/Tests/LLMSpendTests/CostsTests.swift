@@ -6,6 +6,10 @@ private let date = Date(timeIntervalSince1970: 1709251199) // Feb 29 2024 23:59:
 private let first = #"{"data":[{"start_time":1709164800,"end_time":1709251200,"results":[{"amount":{"currency":"usd","value":0.003},"api_key_id":"a"},{"amount":{"currency":"usd","value":2},"api_key_id":null}]}],"has_more":true,"next_page":"page/2"}"#
 private let last = #"{"data":[{"start_time":1709164800,"end_time":1709251200,"results":[{"amount":{"currency":"usd","value":0.003},"api_key_id":"a"},{"amount":{"currency":"usd","value":-1},"api_key_id":"b"}]}],"next_page":null}"#
 
+private let marchFirst = last.replacingOccurrences(
+    of: #"}],"next_page""#,
+    with: #"},{"start_time":1709251200,"end_time":1709337600,"results":[]}],"next_page""#)
+
 @Test func leapMonthAndPagination() async throws {
     let costs = Costs { request in
         let url = try #require(request.url)
@@ -14,7 +18,7 @@ private let last = #"{"data":[{"start_time":1709164800,"end_time":1709251200,"re
         #expect(request.value(forHTTPHeaderField: "Authorization") == "Bearer fixture")
         let query = try #require(URLComponents(url: url, resolvingAgainstBaseURL: false)?.queryItems)
         #expect(query.contains(URLQueryItem(name: "start_time", value: "1706745600")))
-        #expect(query.contains(URLQueryItem(name: "end_time", value: "1709251199")))
+        #expect(query.contains(URLQueryItem(name: "end_time", value: "1709251200")))
         #expect(query.contains(URLQueryItem(name: "group_by", value: "api_key_id")))
         #expect(!query.contains { $0.name == "api_key_ids" })
         let second = query.contains(URLQueryItem(name: "page", value: "page/2"))
@@ -61,7 +65,8 @@ func errors(code: Int) async {
         if request.value(forHTTPHeaderField: "Authorization") == "Bearer invalid" {
             return (Data(), 403)
         }
-        return (Data(last.utf8), 200)
+        let march = request.url?.query?.contains("end_time=1709337600") == true
+        return (Data((march ? marchFirst : last).utf8), 200)
     }
     var clock = date
     let tracker = Tracker(store: store, costs: costs, now: { clock })
@@ -164,7 +169,7 @@ func errors(code: Int) async {
     let costs = Costs { request in
         #expect(request.url?.query?.contains("start_time=1708646400") == true)
         #expect(request.url?.query?.contains("bucket_width=1d") == true)
-        return (Data(last.utf8), 200)
+        return (Data(marchFirst.utf8), 200)
     }
     let report = try await costs.fetch(key: "fixture", period: period)
     #expect(report.keys.count == 2)
@@ -320,4 +325,24 @@ Feb 2, 2024\tAvailable\t$1,000.00 / $1,250.00\tJan 1, 2025
     #expect(snapshot.dailyTarget(at: date.addingTimeInterval(-86400)) == 15)
     #expect(snapshot.dailyTarget(at: date) == 30)
     #expect(snapshot.dailyTarget(at: date.addingTimeInterval(1)) == nil)
+}
+
+@Test func partialDayQueryIncludesToday() async throws {
+    let period = Period(date.addingTimeInterval(-43200))
+    let costs = Costs { request in
+        let includesToday = request.url?.query?.contains("end_time=1709251200") == true
+        return (Data((includesToday ? last : #"{"data":[]}"#).utf8), 200)
+    }
+    let report = try await costs.fetch(key: "fixture", period: period)
+    #expect(report.today.amounts["a"] == Decimal(string: "0.003"))
+    #expect(report.month.amounts == report.today.amounts)
+    #expect(report.week.total == 0)
+    #expect(report.period.end == 1709207999)
+}
+
+@Test func missingCurrentDayIsIncomplete() async {
+    let costs = Costs { _ in (Data(last.utf8), 200) }
+    await #expect(throws: Failure.incomplete) {
+        try await costs.fetch(key: "fixture", period: Period(date.addingTimeInterval(1)))
+    }
 }
