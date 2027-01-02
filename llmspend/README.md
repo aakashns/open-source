@@ -11,8 +11,8 @@ See the current month’s OpenAI API spend for one organization in the macOS men
 Requires macOS 14 or newer and Xcode 16 or newer with Swift 6.
 
 ```sh
-git clone https://github.com/aakashns/aak.sh.git
-cd aak.sh/llmspend
+git clone https://github.com/aakashns/open-source.git
+cd open-source/llmspend
 ./build.sh
 open build
 ```
